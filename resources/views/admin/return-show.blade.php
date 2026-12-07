@@ -142,17 +142,17 @@
                             </button>
                         </div>
 
-                        <div class="space-y-2.5">
+                        <div class="space-y-2">
                             @foreach($returnChecklistItems as $item)
                                 @php
                                     $itemKey = $item['key'];
                                     $oldCond = old("item_conditions.{$itemKey}", 'good');
                                     $oldChecked = is_array(old('returned_items')) ? in_array($itemKey, old('returned_items'), true) : true;
                                 @endphp
-                                <div class="rounded-2xl border {{ $item['is_main'] ? 'border-neutral-300 bg-white shadow-2xs' : 'border-neutral-200 bg-neutral-50/50' }} p-4 space-y-3 transition" id="item-card-{{ $itemKey }}">
-                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="rounded-xl border {{ $item['is_main'] ? 'border-neutral-300 bg-white shadow-2xs p-3.5 mt-3 first:mt-0' : 'border-neutral-200/90 bg-neutral-50/70 px-3.5 py-2.5 ml-3 sm:ml-6' }} space-y-2.5 transition" id="item-card-{{ $itemKey }}">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <!-- Checkbox Item Terpisah -->
-                                        <label class="flex items-center gap-3 cursor-pointer select-none">
+                                        <label class="flex items-center gap-2.5 cursor-pointer select-none min-w-0">
                                             <input
                                                 type="checkbox"
                                                 name="returned_items[]"
@@ -160,9 +160,9 @@
                                                 {{ $oldChecked ? 'checked' : '' }}
                                                 class="item-return-checkbox w-4 h-4 rounded text-revRed focus:ring-revRed shrink-0"
                                             >
-                                            <div>
-                                                <div class="flex items-center gap-2 flex-wrap">
-                                                    <span class="{{ $item['is_main'] ? 'font-extrabold text-sm text-neutral-900' : 'font-bold text-xs sm:text-sm text-neutral-800' }}">
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="{{ $item['is_main'] ? 'font-extrabold text-sm text-neutral-900' : 'font-semibold text-xs text-neutral-800' }}">
                                                         {{ $item['label'] }}
                                                     </span>
                                                     @if($item['is_main'])
@@ -173,8 +173,8 @@
                                                             Unit Utama
                                                         </span>
                                                     @else
-                                                        <span class="px-2 py-0.5 rounded bg-white border border-neutral-200 text-neutral-500 font-mono text-[10px] font-semibold">
-                                                            {{ $item['unit_code'] }} &bull; Kelengkapan
+                                                        <span class="px-1.5 py-0.5 rounded bg-white border border-neutral-200 text-neutral-500 font-mono text-[10px] font-medium">
+                                                            Kelengkapan &bull; {{ $item['unit_code'] }}
                                                         </span>
                                                     @endif
                                                 </div>
@@ -182,7 +182,7 @@
                                         </label>
 
                                         <!-- Pilihan Status per Item: Bagus vs Rusak -->
-                                        <div class="flex items-center gap-2 shrink-0 pl-7 sm:pl-0">
+                                        <div class="flex items-center gap-1.5 shrink-0 pl-6 sm:pl-0">
                                             <label class="cursor-pointer">
                                                 <input
                                                     type="radio"
@@ -192,8 +192,8 @@
                                                     onchange="toggleItemDamagePanel('{{ $itemKey }}', this.value)"
                                                     class="peer sr-only"
                                                 >
-                                                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-600 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 transition">
-                                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-300 bg-white text-[11px] font-bold text-neutral-600 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 transition">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                     Bagus
                                                 </span>
                                             </label>
@@ -208,8 +208,8 @@
                                                     class="peer sr-only item-condition-damaged-radio"
                                                     data-item-key="{{ $itemKey }}"
                                                 >
-                                                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-600 peer-checked:border-revRed peer-checked:bg-rose-50 peer-checked:text-revRed transition">
-                                                    <span class="w-2 h-2 rounded-full bg-revRed"></span>
+                                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-300 bg-white text-[11px] font-bold text-neutral-600 peer-checked:border-revRed peer-checked:bg-rose-50 peer-checked:text-revRed transition">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-revRed"></span>
                                                     Rusak
                                                 </span>
                                             </label>
@@ -360,8 +360,8 @@
                 </div>
 
                 <!-- KOLOM KANAN (4 Cols): Pencatatan Denda Terlambat & Tombol Selesai -->
-                <div class="lg:col-span-4 space-y-5 sticky top-24">
-                    <div class="bg-white rounded-2xl border-2 border-neutral-900 p-6 shadow-md space-y-5">
+                <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+                    <div class="bg-white rounded-2xl border-2 border-neutral-900 p-5 shadow-md space-y-4">
                         <div>
                             <span class="px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[10px] font-black uppercase tracking-wider">Langkah Akhir</span>
                             <h2 class="text-base font-extrabold text-revText mt-2">
@@ -387,7 +387,7 @@
                             </div>
                         @endif
 
-                        <!-- Input Denda Keterlambatan -->
+                        <!-- Input Denda Keterlambatan (Otomatis terkunci jika pengembalian tepat waktu) -->
                         <div class="space-y-1.5">
                             <div class="flex items-center justify-between">
                                 <label for="late-fee-input" class="text-xs font-extrabold text-neutral-800">
@@ -397,19 +397,24 @@
                                     <button type="button" onclick="document.getElementById('late-fee-input').value = {{ (int) round($autoLateFee) }}; recalculateReturnTotals();" class="text-[10px] font-bold text-revRed hover:underline cursor-pointer">
                                         Isi Otomatis
                                     </button>
+                                @elseif($totalHoursLate <= 0)
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Terkunci (Tepat Waktu)</span>
                                 @endif
                             </div>
                             <input
                                 type="number"
                                 id="late-fee-input"
                                 name="late_fee_amount"
-                                value="{{ old('late_fee_amount', (int) round($autoLateFee)) }}"
+                                value="{{ $totalHoursLate > 0 ? old('late_fee_amount', (int) round($autoLateFee)) : 0 }}"
                                 min="0"
                                 step="5000"
+                                {{ $totalHoursLate <= 0 ? 'readonly tabindex=-1' : '' }}
                                 oninput="recalculateReturnTotals()"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 text-sm font-black text-revRed focus:border-revRed focus:ring-revRed"
+                                class="w-full px-3.5 py-2.5 rounded-xl border text-sm font-black {{ $totalHoursLate <= 0 ? 'border-neutral-200 bg-neutral-100 text-neutral-400 cursor-not-allowed' : 'border-neutral-300 text-revRed focus:border-revRed focus:ring-revRed' }}"
                             >
-                            <p class="text-[10px] text-neutral-400">Isi <strong>0</strong> apabila tidak ada denda keterlambatan.</p>
+                            <p class="text-[10px] text-neutral-400">
+                                {{ $totalHoursLate <= 0 ? 'Pengembalian tepat waktu — denda terlambat otomatis dikunci Rp 0.' : 'Isi 0 apabila denda keterlambatan dibebaskan oleh kebijakan toko.' }}
+                            </p>
                         </div>
 
                         <div>
@@ -445,6 +450,13 @@
                                         Transfer
                                     </div>
                                 </label>
+                            </div>
+                            <!-- Info Rekening Tujuan Pembayaran Perbaikan / Denda -->
+                            <div class="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-[11px] space-y-1 text-neutral-700">
+                                <p class="font-extrabold text-neutral-900">Tujuan Transfer Resmi REVPICTURES:</p>
+                                <p>&bull; <strong>BCA:</strong> <span class="font-mono font-bold text-neutral-900">0228-1940-88</span> (a.n. REVPICTURES MEDAN)</p>
+                                <p>&bull; <strong>Mandiri:</strong> <span class="font-mono font-bold text-neutral-900">106-00-1940882-1</span> (a.n. REVPICTURES MEDAN)</p>
+                                <p class="text-[10px] text-neutral-500">Info rekening ini juga otomatis tampil di halaman pesanan pelanggan.</p>
                             </div>
                         </div>
 

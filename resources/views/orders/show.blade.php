@@ -30,8 +30,12 @@
     </nav>
 
     @php
-        $isExpired = $order->rentals->contains(fn($r) => $r->status === 'expired')
-            || ($order->payment_status === 'unpaid' && $order->hold_expires_at && $order->hold_expires_at->isPast());
+        $isNoShow = $order->payment_status === 'forfeited'
+            || $order->rentals->contains(fn($r) => $r->status === 'no_show')
+            || ($order->cancellation && $order->cancellation->cancellation_type === 'no_show');
+        $isCancelled = !$isNoShow && ($order->cancellation !== null || $order->rentals->contains(fn($r) => $r->status === 'cancelled'));
+        $isExpired = !$isNoShow && !$isCancelled && ($order->rentals->contains(fn($r) => $r->status === 'expired')
+            || ($order->payment_status === 'unpaid' && $order->hold_expires_at && $order->hold_expires_at->isPast()));
     @endphp
 
     <!-- Status Header Card (Figma Style) -->
@@ -47,7 +51,15 @@
                 <h1 class="text-xl sm:text-2xl font-black text-revText tracking-tight">
                     Booking Multimedia Rental
                 </h1>
-                @if(in_array($order->payment_status, ['paid', 'fully_paid'], true))
+                @if($isNoShow)
+                    <span class="px-3 py-1 rounded-full bg-rose-100 text-revRed border border-rose-300 text-xs font-extrabold">
+                        No-Show (DP Hangus &bull; Stok Dilepas)
+                    </span>
+                @elseif($isCancelled)
+                    <span class="px-3 py-1 rounded-full bg-rose-50 text-revRed border border-rose-200 text-xs font-bold">
+                        Dibatalkan (Cancelled)
+                    </span>
+                @elseif(in_array($order->payment_status, ['paid', 'fully_paid'], true))
                     <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                         Lunas 100% / Terverifikasi
@@ -183,6 +195,127 @@
                 </div>
             @endforeach
 
+            @php
+                $allDamageClaims = $order->rentals->flatMap(fn($r) => $r->damageClaims ?? collect());
+                $totalDamageAmount = $allDamageClaims->sum('total_claim_amount');
+                $totalDamagePaid = $allDamageClaims->sum('paid_amount');
+                $totalDamageRemaining = max(0, $totalDamageAmount - $totalDamagePaid);
+                $incidentLabels = [
+                    'minor_damage' => 'Kerusakan Ringan / Lecet',
+                    'heavy_damage' => 'Kerusakan Berat / Fungsi Mati',
+                    'water_damage_actioncam' => 'Terkena Air / Cairan',
+                    'lost_item' => 'Unit Hilang',
+                    'missing_component' => 'Kelengkapan Hilang / Tidak Kembali',
+                ];
+            @endphp
+
+            @if($allDamageClaims->isNotEmpty())
+                <!-- Laporan Kerusakan Barang & Informasi Pembayaran Perbaikan -->
+                <div class="bg-white rounded-2xl border-2 border-rose-300 p-6 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rose-100">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-revRed text-white flex items-center justify-center text-xs font-black">!</span>
+                                <h2 class="text-sm sm:text-base font-extrabold text-revRed font-heading">
+                                    Laporan Kerusakan Barang &amp; Biaya Perbaikan
+                                </h2>
+                            </div>
+                            <p class="text-[11px] text-neutral-500 mt-1">
+                                Hasil inspeksi pengembalian oleh kasir mencatat adanya kerusakan/kehilangan pada barang yang disewa.
+                            </p>
+                        </div>
+                        @if($totalDamageRemaining > 0)
+                            <span class="px-3 py-1 rounded-full bg-rose-100 text-revRed border border-rose-300 text-[11px] font-extrabold">
+                                Belum Lunas &bull; Sisa Rp {{ number_format($totalDamageRemaining, 0, ',', '.') }}
+                            </span>
+                        @else
+                            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold">
+                                &check; Biaya Perbaikan Lunas
+                            </span>
+                        @endif
+                    </div>
+
+                    <div class="space-y-3">
+                        @foreach($allDamageClaims as $claim)
+                            @php
+                                $claimUnit = $claim->allocation?->productUnit;
+                                $claimProductName = $claimUnit?->product?->name ?? 'Unit Peralatan';
+                                $claimRemaining = max(0, (float) $claim->total_claim_amount - (float) $claim->paid_amount);
+                            @endphp
+                            <div class="p-4 rounded-xl bg-rose-50/60 border border-rose-200 text-xs space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-900 text-white">{{ $claim->claim_code }}</span>
+                                        <span class="ml-1.5 font-extrabold text-neutral-900">{{ $claimProductName }}</span>
+                                        @if($claimUnit?->unit_code)
+                                            <span class="ml-1 text-[10px] font-mono text-neutral-500">({{ $claimUnit->unit_code }})</span>
+                                        @endif
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $claimRemaining > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800' }}">
+                                        {{ $incidentLabels[$claim->incident_type] ?? strtoupper(str_replace('_', ' ', $claim->incident_type)) }}
+                                    </span>
+                                </div>
+
+                                @if($claim->items && $claim->items->isNotEmpty())
+                                    <div class="bg-white rounded-lg border border-rose-100 divide-y divide-rose-50 px-3 py-1.5 text-[11px]">
+                                        @foreach($claim->items as $ci)
+                                            <div class="py-1 flex items-center justify-between gap-2">
+                                                <span class="text-neutral-700">{{ $ci->description ?: strtoupper(str_replace('_', ' ', $ci->cost_category)) }}</span>
+                                                <strong class="text-neutral-900 shrink-0">Rp {{ number_format($ci->amount, 0, ',', '.') }}</strong>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if($claim->notes)
+                                    <p class="text-[11px] text-neutral-700">
+                                        <strong>Catatan Kasir:</strong> {{ $claim->notes }}
+                                    </p>
+                                @endif
+
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rose-200/70 text-[11px]">
+                                    <span class="text-neutral-600">Total Tagihan: <strong class="text-revRed">Rp {{ number_format($claim->total_claim_amount, 0, ',', '.') }}</strong></span>
+                                    <span class="text-neutral-600">Sudah Dibayar: <strong class="text-emerald-700">Rp {{ number_format($claim->paid_amount, 0, ',', '.') }}</strong></span>
+                                    @if($claimRemaining > 0)
+                                        <span class="font-extrabold text-revRed">Sisa Tagihan: Rp {{ number_format($claimRemaining, 0, ',', '.') }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <!-- Informasi Tujuan Pembayaran / Rekening Transfer Biaya Perbaikan -->
+                    <div class="p-4 rounded-xl bg-neutral-900 text-white text-xs space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="font-extrabold text-amber-300 uppercase tracking-wider text-[11px]">Tujuan Pembayaran Biaya Perbaikan (Resmi REVPICTURES)</p>
+                            @if($totalDamageRemaining > 0)
+                                <span class="font-black text-sm text-white">Rp {{ number_format($totalDamageRemaining, 0, ',', '.') }}</span>
+                            @endif
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                            <div class="p-3 rounded-lg bg-white/10 border border-white/15 space-y-0.5">
+                                <p class="text-neutral-300 text-[10px] font-bold uppercase">Transfer Bank BCA</p>
+                                <p class="font-mono font-extrabold text-sm text-white">0228-1940-88</p>
+                                <p class="text-neutral-300">a.n. <strong>REVPICTURES MEDAN</strong></p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-white/10 border border-white/15 space-y-0.5">
+                                <p class="text-neutral-300 text-[10px] font-bold uppercase">Transfer Bank Mandiri</p>
+                                <p class="font-mono font-extrabold text-sm text-white">106-00-1940882-1</p>
+                                <p class="text-neutral-300">a.n. <strong>REVPICTURES MEDAN</strong></p>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-neutral-300 leading-relaxed">
+                            Pembayaran juga dapat dilakukan langsung di kasir store (Tunai / QRIS Resmi). Setelah transfer, kirim bukti transfer beserta kode booking <strong class="text-white">{{ $order->order_code }}</strong> ke WhatsApp Kasir untuk pelunasan klaim &amp; pengambilan dokumen jaminan yang ditahan.
+                        </p>
+                        @if($totalDamageRemaining > 0)
+                            <a href="https://wa.me/6281374740686?text={{ urlencode('Halo Admin REVPICTURES, saya ingin konfirmasi pembayaran biaya perbaikan untuk Booking ' . $order->order_code . ' sebesar Rp ' . number_format($totalDamageRemaining, 0, ',', '.')) }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
+                                <span>Konfirmasi Bukti Transfer ke WhatsApp Kasir &rarr;</span>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             <!-- Store Location & SOP Pickup Box -->
             <div class="bg-white rounded-2xl border border-revBorder p-6 text-xs text-revSubtext space-y-3 shadow-xs">
                 <div class="flex items-center gap-2.5 font-extrabold text-revText text-sm">
@@ -209,15 +342,73 @@
             </div>
         </div>
 
-        <!-- Right: Payment & Summary (4 Cols) -->
-        <div class="lg:col-span-4 space-y-5">
+        <!-- Right: Payment & Summary (4 Cols — Scroll independen agar tidak menimpa tombol aksi di bawah) -->
+        <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+            @if($isNoShow)
+                <div class="bg-white rounded-2xl border-2 border-rose-400 p-6 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 text-revRed font-extrabold text-sm">
+                        <span>✕</span>
+                        <span>No-Show — DP Hangus &amp; Stok Dilepas</span>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 text-xs space-y-1.5">
+                        <div class="flex justify-between text-neutral-600">
+                            <span>Status Transaksi:</span>
+                            <strong class="text-revRed">No-Show (Tidak Datang)</strong>
+                        </div>
+                        <div class="flex justify-between text-neutral-600">
+                            <span>Dana DP Hangus (100%):</span>
+                            <strong class="text-revRed">Rp {{ number_format($order->cancellation->fee_amount ?? $order->dp_paid_amount, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="flex justify-between text-neutral-600">
+                            <span>Pengembalian Dana (Refund):</span>
+                            <strong class="text-neutral-800">Rp 0</strong>
+                        </div>
+                        @if($order->cancellation && $order->cancellation->reason)
+                            <div class="pt-1.5 border-t border-rose-200/80 text-[11px] text-neutral-700">
+                                <strong>Keterangan:</strong> {{ $order->cancellation->reason }}
+                            </div>
+                        @endif
+                    </div>
+                    <p class="text-[11px] text-neutral-500 leading-relaxed">
+                        Pelanggan tidak datang mengambil barang pada hari yang dipesan. Dana DP dinyatakan hangus menjadi hak toko dan seluruh stok unit fisik telah dilepaskan kembali ke katalog.
+                    </p>
+                </div>
+            @elseif($isCancelled)
+                <div class="bg-white rounded-2xl border-2 border-rose-300 p-6 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 text-revRed font-extrabold text-sm">
+                        <span>✕</span>
+                        <span>Pesanan Telah Dibatalkan</span>
+                    </div>
+                    @if($order->cancellation)
+                        <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs space-y-1.5">
+                            <div class="flex justify-between text-neutral-600">
+                                <span>Kategori:</span>
+                                <strong class="text-neutral-900">{{ $order->cancellation->cancellation_type === 'store_internal_incident' ? 'Insiden Internal Toko' : 'Pembatalan Pelanggan' }}</strong>
+                            </div>
+                            <div class="flex justify-between text-neutral-600">
+                                <span>Biaya Pembatalan ({{ number_format($order->cancellation->fee_percentage, 0) }}%):</span>
+                                <strong class="text-revRed">Rp {{ number_format($order->cancellation->fee_amount, 0, ',', '.') }}</strong>
+                            </div>
+                            <div class="flex justify-between text-neutral-600">
+                                <span>Pengembalian Dana (Refund):</span>
+                                <strong class="text-emerald-700">Rp {{ number_format($order->cancellation->refund_amount, 0, ',', '.') }}</strong>
+                            </div>
+                            <div class="pt-1.5 border-t border-rose-200/80 text-[11px] text-neutral-700">
+                                <strong>Alasan:</strong> {{ $order->cancellation->reason }}
+                            </div>
+                        </div>
+                    @endif
+                    <p class="text-[11px] text-neutral-500 leading-relaxed">
+                        Seluruh unit fisik yang sebelumnya dikunci telah dilepaskan kembali ke katalog.
+                    </p>
+                </div>
             <!-- Payment Action Box: Unpaid (Wajib DP 60% Online, Sisa 40% di Kasir) -->
-            @if($order->payment_status === 'unpaid' && !$isExpired)
+            @elseif($order->payment_status === 'unpaid' && !$isExpired)
                 @php
                     $dpNominal = $order->dp_amount_required > 0 ? $order->dp_amount_required : round($order->total_amount * 0.6);
                     $sisaKasir = max(0, $order->total_amount - $dpNominal);
                 @endphp
-                <div class="bg-white rounded-2xl border-2 border-revRed p-6 shadow-md space-y-4 sticky top-24">
+                <div class="bg-white rounded-2xl border-2 border-revRed p-6 shadow-md space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-neutral-100">
                         <span class="text-xs font-extrabold text-revText">Batas Waktu Hold (15 Menit)</span>
                         <span id="countdown-timer" class="px-2.5 py-1 rounded-full bg-revRedLight text-revRed font-black text-xs">
@@ -306,7 +497,7 @@
             <!-- Payment Status Box: DP 60% Paid (Pelunasan 40% Langsung di Kasir Toko) -->
             @elseif($order->payment_status === 'dp_paid' || ($isStaffAdmin && $order->payment_status === 'unpaid' && !$isExpired))
                 @php
-                    $isB2BOrder = $order->customerProfile && $order->customerProfile->isB2B() && $order->customerProfile->is_corporate_verified;
+                    $isB2BOrder = $order->customerProfile && $order->customerProfile->isB2B();
                     $renterDisplayName = strtoupper($order->customerProfile->full_name ?? $order->walkin_customer_name ?? 'PENYEWA');
                     $docOptions = [
                         'ktp' => 'e-KTP Asli',
@@ -321,7 +512,7 @@
                     $existingHeldDocs = $order->collaterals->where('status', 'held_at_store')->pluck('document_type')->all();
                     $checkedDocs = old('collaterals', $existingHeldDocs);
                 @endphp
-                <div class="bg-white rounded-2xl border-2 {{ $isStaffAdmin ? 'border-revRed' : 'border-amber-400' }} p-6 shadow-md space-y-4 sticky top-24">
+                <div class="bg-white rounded-2xl border-2 {{ $isStaffAdmin ? 'border-revRed' : 'border-amber-400' }} p-6 shadow-md space-y-4">
                     <div class="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1">
                         <div class="flex items-center gap-2 font-extrabold text-amber-800">
                             <svg class="w-4 h-4 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
@@ -478,7 +669,7 @@
                     $settlementPayment = $order->payments->whereIn('payment_type', ['final_settlement', 'full_payment'])->where('status', 'verified')->sortByDesc('id')->first();
                     $heldCollaterals = $order->collaterals;
                 @endphp
-                <div class="bg-white rounded-2xl border-2 border-emerald-500 p-6 shadow-md space-y-4 sticky top-24">
+                <div class="bg-white rounded-2xl border-2 border-emerald-500 p-6 shadow-md space-y-4">
                     <div class="flex items-center gap-2 text-emerald-700 font-extrabold text-sm">
                         <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
                         <span>Pembayaran Terverifikasi Lunas (100%)</span>
@@ -544,6 +735,82 @@
                         </form>
                     @endif
                 </div>
+            @endif
+
+            <!-- Aksi Khusus Staff: Tandai No-Show (DP Hangus & Lepas Stok) -->
+            @if($isStaffAdmin && $hasConfirmedSubRentals && !$isNoShow && !$isCancelled)
+                <details class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs text-xs">
+                    <summary class="font-bold text-revRed cursor-pointer select-none flex items-center justify-between">
+                        <span>Tandai No-Show (Tidak Datang)</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-revRed border border-rose-200">DP Hangus</span>
+                    </summary>
+
+                    <form action="{{ route('admin.orders.no_show', $order->order_code) }}" method="POST" onsubmit="return confirm('Tandai pesanan {{ $order->order_code }} sebagai No-Show? DP yang sudah masuk akan dinyatakan HANGUS (Rp 0 refund) dan seluruh stok barang akan langsung dilepaskan ke katalog.');" class="mt-4 pt-4 border-t border-rose-100 space-y-3">
+                        @csrf
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-[11px] space-y-1 text-rose-900">
+                            <p class="font-bold">Konsekuensi No-Show:</p>
+                            <ul class="list-disc list-inside space-y-0.5 text-rose-800">
+                                <li>Status pesanan berubah menjadi <strong>No-Show</strong></li>
+                                <li>Dana DP masuk (<strong>Rp {{ number_format($order->dp_paid_amount, 0, ',', '.') }}</strong>) dinyatakan <strong>Hangus (Forfeited)</strong></li>
+                                <li>Seluruh stok unit fisik &amp; kru langsung <strong>Dilepaskan (Released)</strong></li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-700 mb-1">Catatan No-Show (Opsional)</label>
+                            <textarea name="reason" rows="2" placeholder="Contoh: Pelanggan tidak datang mengambil barang hingga batas waktu Hari-H..." class="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-800 focus:border-revRed focus:ring-revRed"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-revRed hover:bg-revRedHover text-white font-extrabold text-xs transition cursor-pointer shadow-xs">
+                            Konfirmasi No-Show — Hanguskan DP &amp; Lepas Stok
+                        </button>
+                    </form>
+                </details>
+            @endif
+
+            <!-- Kotak Pembatalan Pesanan (via Stored Procedure sp_cancel_rental_order) -->
+            @if(!empty($isCancellable))
+                <details class="bg-white rounded-2xl border border-neutral-200 p-5 shadow-xs text-xs">
+                    <summary class="font-bold text-neutral-700 hover:text-revRed cursor-pointer select-none flex items-center justify-between">
+                        <span>Batalkan Pesanan Ini</span>
+                        <span class="text-[10px] font-semibold text-neutral-400">Pasal 3 S&amp;K</span>
+                    </summary>
+
+                    <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan pesanan {{ $order->order_code }}? Jadwal unit akan langsung dilepaskan kembali ke katalog.');" class="mt-4 pt-4 border-t border-neutral-100 space-y-3">
+                        @csrf
+                        @if(!empty($cancelPreview))
+                            <div class="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-[11px] space-y-1 text-neutral-600">
+                                <div class="flex justify-between">
+                                    <span>Potongan Biaya Batal ({{ number_format($cancelPreview->fee_percentage, 0) }}%):</span>
+                                    <strong class="text-revRed">Rp {{ number_format($cancelPreview->fee_amount, 0, ',', '.') }}</strong>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Estimasi Refund Dana:</span>
+                                    <strong class="text-emerald-700">Rp {{ number_format($cancelPreview->refund_amount, 0, ',', '.') }}</strong>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($isStaffAdmin)
+                            <div>
+                                <label class="block text-[11px] font-bold text-neutral-700 mb-1">Jenis Pembatalan (Khusus Staff)</label>
+                                <select name="cancellation_type" class="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-800">
+                                    <option value="customer_cancel">Permintaan Pelanggan (Sesuai S&amp;K 25%/50%)</option>
+                                    <option value="store_internal_incident">Insiden Internal Toko (Bebas Denda / Refund 100%)</option>
+                                </select>
+                            </div>
+                        @endif
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-700 mb-1">Alasan Pembatalan *</label>
+                            <textarea name="reason" rows="2" required minlength="5" placeholder="Tuliskan alasan pembatalan pesanan..." class="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-800 focus:border-revRed focus:ring-revRed"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl border border-rose-300 bg-rose-50 hover:bg-revRed hover:text-white text-revRed font-bold text-xs transition cursor-pointer">
+                            Konfirmasi Batalkan Pesanan
+                        </button>
+                    </form>
+                </details>
             @endif
         </div>
     </div>

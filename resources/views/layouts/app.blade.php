@@ -120,20 +120,22 @@
 
                 <!-- Navigation Actions -->
                 <div class="flex items-center gap-3 shrink-0">
-                    <!-- Keranjang -->
-                    <a href="{{ route('cart.index') }}" class="relative p-2 rounded-full hover:bg-neutral-800 text-neutral-300 hover:text-white transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                        </svg>
-                        @php
-                            $cartCount = count(session('rental_cart', []));
-                        @endphp
-                        @if($cartCount > 0)
-                            <span class="absolute -top-1 -right-1 bg-revRed text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-                                {{ $cartCount }}
-                            </span>
-                        @endif
-                    </a>
+                    <!-- Keranjang (Hanya untuk Tamu & Customer) -->
+                    @if(!auth()->check() || auth()->user()->role === 'customer')
+                        <a href="{{ route('cart.index') }}" class="relative p-2 rounded-full hover:bg-neutral-800 text-neutral-300 hover:text-white transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                            </svg>
+                            @php
+                                $cartCount = count(session('rental_cart', []));
+                            @endphp
+                            @if($cartCount > 0)
+                                <span class="absolute -top-1 -right-1 bg-revRed text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                                    {{ $cartCount }}
+                                </span>
+                            @endif
+                        </a>
+                    @endif
 
                     @auth
                         <!-- User Menu -->
@@ -174,14 +176,13 @@
                                     </a>
                                     @if(auth()->user()->role === 'owner')
                                         <a href="{{ route('owner.dashboard') }}" class="block px-4 py-2 hover:bg-amber-50 text-amber-900 font-bold">👑 Dashboard Owner</a>
-                                    @endif
-                                    @if(auth()->user()->role === 'admin' || auth()->user()->role === 'owner')
+                                    @elseif(auth()->user()->role === 'admin')
                                         <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 hover:bg-emerald-50 text-emerald-900 font-bold">🛠️ Panel Kasir & Admin</a>
-                                    @endif
-                                    @if(in_array(auth()->user()->role, ['crew', 'admin', 'owner']))
+                                    @elseif(auth()->user()->role === 'crew')
                                         <a href="{{ route('crew.dashboard') }}" class="block px-4 py-2 hover:bg-sky-50 text-sky-900 font-bold">🎬 Portal Crew & QC Alat</a>
+                                    @else
+                                        <a href="{{ route('orders.index') }}" class="block px-4 py-2 hover:bg-gray-50 text-gray-700">📦 Daftar Transaksi Saya</a>
                                     @endif
-                                    <a href="{{ route('orders.index') }}" class="block px-4 py-2 hover:bg-gray-50 text-gray-700">📦 Daftar Transaksi Saya</a>
                                     <form action="{{ route('logout') }}" method="POST" class="border-t border-gray-100 mt-1">
                                         @csrf
                                         <button type="submit" class="w-full text-left px-4 py-2 text-revRed hover:bg-red-50 font-semibold cursor-pointer">🚪 Keluar</button>
@@ -306,6 +307,33 @@
                 menu.classList.add('hidden');
             }
         });
+
+        // Progressive Web (Browser-Only): Service Worker untuk caching aset statis & halaman offline
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+            });
+        }
+
+        // Indikator koneksi offline ringan di browser
+        (function () {
+            function updateNetworkBanner() {
+                let banner = document.getElementById('network-offline-banner');
+                if (!navigator.onLine) {
+                    if (!banner) {
+                        banner = document.createElement('div');
+                        banner.id = 'network-offline-banner';
+                        banner.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-neutral-900 border border-revRed/60 text-white text-xs font-semibold shadow-xl flex items-center gap-2';
+                        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-revRed animate-pulse"></span><span>Koneksi internet terputus — beberapa fitur memerlukan internet.</span>';
+                        document.body.appendChild(banner);
+                    }
+                } else if (banner) {
+                    banner.remove();
+                }
+            }
+            window.addEventListener('offline', updateNetworkBanner);
+            window.addEventListener('online', updateNetworkBanner);
+        })();
     </script>
 </body>
 </html>

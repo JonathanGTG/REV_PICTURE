@@ -14,7 +14,7 @@
             </p>
             <div class="flex items-center justify-center gap-4">
                 <a href="#katalog" class="px-8 py-3 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs sm:text-sm font-bold tracking-wider uppercase transition shadow-lg shadow-revRed/25 inline-flex items-center gap-2 font-heading">
-                    <span>Booking Now !</span>
+                    <span>{{ auth()->check() && !auth()->user()->isCustomer() ? 'Lihat Katalog Alat' : 'Booking Now !' }}</span>
                 </a>
             </div>
 
@@ -220,7 +220,7 @@
             <!-- Two Column Layout: Filter Sidebar (Left) + Product Grid (Right) -->
             <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 sm:gap-8 items-start">
                 <!-- Left Sidebar Filter (Figma Screen 2) -->
-                <aside class="bg-white rounded-2xl border border-revBorder p-5 shadow-xs sticky top-20">
+                <aside class="bg-white rounded-2xl border border-revBorder p-5 shadow-xs lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                         <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                             <svg class="w-4 h-4 text-revRed" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>

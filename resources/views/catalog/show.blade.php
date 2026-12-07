@@ -192,7 +192,8 @@
                 $minRateObj = $sortedRates->sortBy('price')->first();
                 $maxStockUnits = max(1, $currentReadyUnits);
                 $preselectedRateCode = old('rate_code', '');
-                $isB2BCustomer = auth()->check() && auth()->user()->customerProfile?->isB2B();
+                $isInternalStaff = auth()->check() && in_array(auth()->user()->role, ['admin', 'crew', 'owner'], true);
+                $isB2BCustomer = auth()->check() && auth()->user()->role === 'customer' && auth()->user()->customerProfile?->isB2B();
             @endphp
             <div class="lg:col-span-5">
                 <div class="bg-white rounded-2xl border border-revBorder p-6 shadow-md sticky top-24 space-y-5">
@@ -235,6 +236,50 @@
                         </div>
                     @endif
 
+                    @if($isInternalStaff)
+                        <!-- Mode Tinjau Internal (Read-Only untuk Admin, Crew, Owner) -->
+                        <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-4">
+                            <div class="border-b border-slate-200/80 pb-3">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white mb-2">
+                                    Mode Tinjau Internal ({{ strtoupper(auth()->user()->role) }})
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-900 font-heading">Daftar Tarif Sewa</h3>
+                                <p class="text-[11px] text-neutral-500 mt-0.5">Referensi harga resmi yang tampil untuk penyewa.</p>
+                            </div>
+
+                            <div class="grid grid-cols-{{ min(max($sortedRates->count(), 1), 3) }} gap-2">
+                                @foreach($sortedRates as $rate)
+                                    <div class="p-2.5 rounded-xl border border-slate-200 bg-white text-center font-heading">
+                                        <span class="font-bold block text-xs text-slate-800">{{ $rate->rate_label }}</span>
+                                        <span class="text-[11px] text-revRed font-bold font-sans">Rp {{ number_format($rate->price, 0, ',', '.') }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                                <p class="font-bold mb-1">Pemesanan Dinonaktifkan untuk Akun Internal</p>
+                                <p class="text-[11px] text-amber-800">
+                                    Akun <strong>{{ strtoupper(auth()->user()->role) }}</strong> hanya dapat melihat katalog, spesifikasi, dan ketersediaan stok. Pemesanan sewa hanya dapat dilakukan menggunakan akun pelanggan (<code>customer</code>).
+                                </p>
+                            </div>
+
+                            @php
+                                $staffDashRoute = match(auth()->user()->role) {
+                                    'owner' => route('owner.dashboard'),
+                                    'admin' => route('admin.dashboard'),
+                                    default => route('crew.dashboard'),
+                                };
+                                $staffDashLabel = match(auth()->user()->role) {
+                                    'owner' => 'Kembali ke Dashboard Owner',
+                                    'admin' => 'Kembali ke Panel Kasir & Admin',
+                                    default => 'Kembali ke Portal Crew',
+                                };
+                            @endphp
+                            <a href="{{ $staffDashRoute }}" class="w-full py-3 rounded-full font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 font-heading bg-slate-900 hover:bg-black text-white">
+                                <span>&larr; {{ $staffDashLabel }}</span>
+                            </a>
+                        </div>
+                    @else
                     <!-- Booking Form (Figma Card Container) -->
                     <div class="p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4">
                         <div class="border-b border-slate-100 pb-3">
@@ -315,7 +360,30 @@
                                         </span>
                                     </div>
                                     <span id="display-return-time" class="text-[11px] font-semibold text-neutral-400 block mt-1">--:-- WIB</span>
-                                    <input type="hidden" name="days" id="input-days" value="{{ old('days', 1) }}">
+                                </div>
+                            </div>
+
+                            <!-- Jumlah Hari Sewa (Aktif saat paket Harian / 1 Hari dipilih) -->
+                            <div id="days-selector-wrapper" class="hidden p-3 rounded-xl border border-slate-200 bg-[#F8F8F8]">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div>
+                                        <label for="input-days" class="text-[11px] font-bold text-slate-800 block font-heading">Jumlah Hari Sewa</label>
+                                        <p class="text-[10px] text-neutral-500">Tambah durasi sewa harian (1 – 30 hari)</p>
+                                    </div>
+                                    <div class="flex items-center justify-between border border-slate-200 rounded-xl px-2 py-1 bg-white w-28 shrink-0">
+                                        <button type="button" onclick="adjustDays(-1)" class="w-6 h-6 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded font-bold transition cursor-pointer">&minus;</button>
+                                        <input
+                                            type="number"
+                                            name="days"
+                                            id="input-days"
+                                            value="{{ old('days', 1) }}"
+                                            min="1"
+                                            max="30"
+                                            oninput="updateCalculations()"
+                                            class="w-10 text-center font-bold text-slate-900 text-xs bg-transparent focus:outline-none"
+                                        >
+                                        <button type="button" onclick="adjustDays(1)" class="w-6 h-6 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded font-bold transition cursor-pointer">+</button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -401,6 +469,7 @@
                             </p>
                         </form>
                     </div>
+                    @endif
 
                     <div class="text-[11px] text-slate-500 flex items-center gap-2 pt-2 border-t border-slate-100">
                         <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
@@ -540,6 +609,15 @@
             } catch (e) {}
         }
 
+        function adjustDays(delta) {
+            const input = document.getElementById('input-days');
+            if (!input) return;
+            const current = parseInt(input.value, 10) || 1;
+            const nextVal = Math.min(30, Math.max(1, current + delta));
+            input.value = nextVal;
+            updateCalculations();
+        }
+
         function adjustQty(delta) {
             if (currentAvailableStock <= 0) {
                 document.getElementById('qty-stock-hint')?.classList.remove('hidden');
@@ -632,7 +710,10 @@
             let breakdownText = '';
             let durationText = '';
 
+            const daysWrapper = document.getElementById('days-selector-wrapper');
+
             if (rateCode === '8_hours') {
+                if (daysWrapper) daysWrapper.classList.add('hidden');
                 days = 1;
                 daysInput.value = 1;
                 totalHours = 8;
@@ -642,6 +723,7 @@
                 durationText = `Durasi 8 jam • ${qty} ${UNIT_NOUN}`;
                 document.getElementById('display-rate-label').textContent = '/ 8 jam';
             } else if (rateCode === '7_days') {
+                if (daysWrapper) daysWrapper.classList.add('hidden');
                 days = 7;
                 daysInput.value = 7;
                 totalHours = 168;
@@ -651,8 +733,9 @@
                 durationText = `Durasi 7 hari (168 jam) • ${qty} ${UNIT_NOUN}`;
                 document.getElementById('display-rate-label').textContent = '/ 7 hari';
             } else {
-                days = 1;
-                daysInput.value = 1;
+                if (daysWrapper) daysWrapper.classList.remove('hidden');
+                days = Math.min(30, Math.max(1, parseInt(daysInput.value, 10) || 1));
+                daysInput.value = days;
                 totalHours = 24 * days;
                 baseSubtotal = unitPrice * days * qty;
                 crewFeeTotal = (CREW_COUNT > 0 && CREW_DAILY_FEE > 0) ? (CREW_COUNT * CREW_DAILY_FEE * days * qty) : 0;
@@ -717,6 +800,9 @@
         });
 
         document.addEventListener('DOMContentLoaded', function () {
+            if (!document.getElementById('booking-form')) {
+                return;
+            }
             applyStockStatusUI(currentAvailableStock);
             renderSummaryTotals();
         });

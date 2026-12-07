@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Koneksi Terputus — REVPICTURES</title>
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% 25%, rgba(185, 0, 0, 0.25) 0%, #050505 68%);
+            color: #f3f4f6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(18, 18, 18, 0.94);
+            border: 1px solid #262626;
+            border-radius: 20px;
+            padding: 32px 28px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        }
+        .brand {
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: #ffffff;
+            margin-bottom: 20px;
+        }
+        .icon-wrap {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 18px;
+            border-radius: 999px;
+            background: rgba(185, 0, 0, 0.14);
+            border: 1px solid rgba(185, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ef4444;
+        }
+        h1 {
+            font-size: 20px;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 10px;
+        }
+        p {
+            font-size: 13px;
+            line-height: 1.65;
+            color: #a3a3a3;
+            margin-bottom: 22px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px 18px;
+            border: none;
+            border-radius: 999px;
+            background: #B90000;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+        .btn:hover {
+            background: #9E0000;
+        }
+        .meta {
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid #262626;
+            font-size: 11px;
+            color: #737373;
+            line-height: 1.5;
+        }
+        .status {
+            margin-top: 10px;
+            font-size: 11px;
+            color: #f87171;
+            min-height: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="brand">REVPICTURES</div>
+        <div class="icon-wrap" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+                <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+                <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+        </div>
+        <h1>Koneksi Internet Terputus</h1>
+        <p>
+            Halaman REVPICTURES memerlukan koneksi internet untuk menampilkan ketersediaan stok alat dan status transaksi secara real-time. Periksa jaringan Anda lalu coba lagi.
+        </p>
+        <button type="button" class="btn" onclick="window.location.reload()">
+            Coba Muat Ulang
+        </button>
+        <div id="conn-status" class="status">Status: Offline</div>
+        <div class="meta">
+            REVPICTURES Multimedia Rental &bull; Medan<br>
+            De Residence 2 No. 7F, Jl. Sei Belutu &bull; 09.00 &ndash; 23.00 WIB
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('online', function () {
+            const el = document.getElementById('conn-status');
+            if (el) {
+                el.style.color = '#34d399';
+                el.textContent = 'Koneksi tersambung kembali. Memuat ulang...';
+            }
+            setTimeout(function () {
+                window.location.reload();
+            }, 600);
+        });
+    </script>
+</body>
+</html>

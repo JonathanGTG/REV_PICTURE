@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Services\RentalAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CatalogController extends Controller
 {
@@ -16,6 +17,8 @@ class CatalogController extends Controller
 
     public function index(Request $request)
     {
+        DB::statement('CALL sp_release_expired_online_holds()');
+        DB::statement('CALL sp_release_no_show_bookings()');
         $parentCategories = Category::whereNull('parent_id')
             ->with(['children' => fn ($q) => $q->orderBy('sort_order')])
             ->orderBy('sort_order')

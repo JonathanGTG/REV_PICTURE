@@ -95,8 +95,25 @@
                         </div>
 
                         <!-- Status Pill -->
-                        <div>
-                            @if(in_array($order->payment_status, ['paid', 'fully_paid'], true))
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @php
+                                $orderDamageClaims = $order->rentals->flatMap(fn($r) => $r->damageClaims ?? collect());
+                                $orderDamageRemaining = $orderDamageClaims->sum(fn($c) => max(0, (float) $c->total_claim_amount - (float) $c->paid_amount));
+                            @endphp
+                            @if($orderDamageClaims->isNotEmpty())
+                                <span class="px-2.5 py-1 rounded-full bg-rose-100 text-revRed text-[11px] font-extrabold border border-rose-300">
+                                    {{ $orderDamageRemaining > 0 ? 'Kerusakan Barang • Tagihan Rp ' . number_format($orderDamageRemaining, 0, ',', '.') : 'Ada Laporan Kerusakan (Lunas)' }}
+                                </span>
+                            @endif
+                            @if($order->payment_status === 'forfeited' || $order->rentals->contains(fn($r) => $r->status === 'no_show'))
+                                <span class="px-3 py-1 rounded-full bg-rose-100 text-revRed text-[11px] font-extrabold border border-rose-300">
+                                    No-Show (DP Hangus)
+                                </span>
+                            @elseif($order->rentals->contains(fn($r) => $r->status === 'cancelled'))
+                                <span class="px-3 py-1 rounded-full bg-rose-50 text-revRed text-[11px] font-bold border border-rose-200">
+                                    Dibatalkan (Cancelled)
+                                </span>
+                            @elseif(in_array($order->payment_status, ['paid', 'fully_paid'], true))
                                 <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
                                     Lunas 100%
                                 </span>

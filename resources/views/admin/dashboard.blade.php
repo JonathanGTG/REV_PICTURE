@@ -132,6 +132,7 @@
                         <select id="admin-order-pay-filter" onchange="filterAdminOrdersTable()" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-700">
                             <option value="">Semua pembayaran</option>
                             <option value="dp_paid">DP 60% Masuk (Perlu Pelunasan)</option>
+                            <option value="forfeited">DP Hangus (No-Show)</option>
                             <option value="fully_paid">Lunas 100%</option>
                             <option value="unpaid">Belum Bayar DP</option>
                         </select>
@@ -188,7 +189,9 @@
                                             @endif
                                         </td>
                                         <td class="py-3.5 px-5">
-                                            @if($isPaidFull)
+                                            @if($ord->payment_status === 'forfeited')
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">DP Hangus</span>
+                                            @elseif($isPaidFull)
                                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Lunas 100%</span>
                                             @elseif($ord->payment_status === 'dp_paid')
                                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">DP 60% Masuk</span>
@@ -203,6 +206,10 @@
                                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">Booked / Siap Ambil</span>
                                             @elseif($ord->rental_status === 'completed')
                                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Selesai</span>
+                                            @elseif($ord->rental_status === 'no_show')
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">No-Show (DP Hangus)</span>
+                                            @elseif($ord->rental_status === 'cancelled')
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">Dibatalkan</span>
                                             @else
                                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-600">{{ strtoupper($ord->rental_status ?? 'PENDING') }}</span>
                                             @endif
@@ -262,7 +269,8 @@
 
             @php
                 $singleUnitProductsCount = $stockProducts->filter(fn($p) => $p->units->where('condition_status', 'available')->count() <= 1)->count();
-                $parentCatOptions = $stockProducts->map(fn($p) => $p->category?->parent?->name ?? $p->category?->name)->filter()->unique()->values();
+                $stockGroupedByCategory = $stockProducts->groupBy(fn($p) => $p->category?->parent?->name ?? $p->category?->name ?? 'Lainnya');
+                $parentCatOptions = $stockGroupedByCategory->keys()->values();
             @endphp
 
             <!-- Warning Notice Banner -->
@@ -274,76 +282,133 @@
                 <button type="button" onclick="document.getElementById('stock-status-filter').value='single'; filterAdminStockTable();" class="font-bold text-amber-900 hover:underline text-left cursor-pointer">Filter stok 1 unit &rarr;</button>
             </div>
 
-            <!-- Table -->
-            <div class="bg-white rounded-2xl border border-revBorder shadow-xs overflow-hidden">
-                <div class="p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 border-b border-neutral-100 text-xs">
+            <!-- Filter Bar & Navigasi Cepat Kategori (Gaya Katalog) -->
+            <div class="bg-white rounded-2xl border border-revBorder shadow-xs p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
                     <div class="flex-1 max-w-md relative">
-                        <input type="text" id="stock-search-input" oninput="filterAdminStockTable()" placeholder="Cari nama produk, merek, atau kode unit..." class="w-full pl-4 pr-4 py-2 rounded-xl border border-neutral-200 text-xs placeholder-neutral-400 focus:outline-none focus:border-revRed">
+                        <input type="text" id="stock-search-input" oninput="filterAdminStockTable()" placeholder="Cari nama produk, merek, sub-kategori, atau kode unit..." class="w-full pl-4 pr-4 py-2.5 rounded-xl border border-neutral-200 text-xs placeholder-neutral-400 focus:outline-none focus:border-revRed">
                     </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <select id="stock-category-filter" onchange="filterAdminStockTable()" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-700">
-                            <option value="">Semua kategori</option>
-                            @foreach($parentCatOptions as $pCatName)
-                                <option value="{{ strtolower($pCatName) }}">{{ $pCatName }}</option>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="stock-category-filter" onchange="selectStockCategoryPill(this.value)" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-700 font-semibold">
+                            <option value="">Semua kategori ({{ $stockProducts->count() }})</option>
+                            @foreach($stockGroupedByCategory as $catName => $catItems)
+                                <option value="{{ strtolower($catName) }}">{{ $catName }} ({{ $catItems->count() }})</option>
                             @endforeach
                         </select>
-                        <select id="stock-status-filter" onchange="filterAdminStockTable()" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-700">
-                            <option value="">Semua stok</option>
+                        <select id="stock-status-filter" onchange="filterAdminStockTable()" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-700 font-semibold">
+                            <option value="">Semua status stok</option>
                             <option value="available">Tersedia (&ge; 2 unit)</option>
-                            <option value="single">Stok tunggal (1 unit)</option>
+                            <option value="single">Stok tunggal (&le; 1 unit)</option>
+                            <option value="rented">Sedang disewa (&gt; 0 unit)</option>
+                            <option value="maintenance">Dalam perawatan / rusak</option>
+                            <option value="empty">Habis disewa (0 ready)</option>
                         </select>
-                        <span id="stock-visible-count" class="text-neutral-400 text-xs hidden sm:inline">{{ $stockProducts->count() }} produk</span>
+                        <button type="button" onclick="resetAdminStockFilters()" class="px-3 py-2 rounded-xl border border-neutral-200 hover:border-revRed text-neutral-600 hover:text-revRed text-xs font-bold transition cursor-pointer">
+                            Reset
+                        </button>
+                        <span id="stock-visible-count" class="px-3 py-1.5 rounded-full bg-neutral-100 text-neutral-700 font-bold text-[11px]">{{ $stockProducts->count() }} produk</span>
                     </div>
                 </div>
 
-                @if(isset($damagedOrMaintUnits) && $damagedOrMaintUnits->isNotEmpty())
-                    <div class="mx-4 mt-4 p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-xs font-extrabold text-revRed">Daftar Unit Sedang Rusak / Perawatan ({{ $damagedOrMaintUnits->count() }} Unit Ditarik dari Katalog)</p>
-                                <p class="text-[11px] text-neutral-600">Unit di bawah ini sedang tidak dihitung sebagai stok <em>Ready</em> di Katalog publik. Klik <strong>Pulihkan ke Ready</strong> apabila sudah selesai diperbaiki/diganti.</p>
-                            </div>
-                        </div>
-                        <div class="divide-y divide-rose-200/70 bg-white rounded-xl border border-rose-200 px-4">
-                            @foreach($damagedOrMaintUnits as $du)
-                                <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                                    <div>
-                                        <span class="font-bold text-neutral-900">{{ $du->product_name }}</span>
-                                        <span class="ml-1.5 px-2 py-0.5 rounded bg-neutral-900 text-white font-mono text-[10px] font-bold">{{ $du->unit_code }}</span>
-                                        <span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-revRed text-[10px] font-bold uppercase">{{ $du->condition_status }}</span>
-                                        @if($du->notes)
-                                            <p class="text-[11px] text-neutral-500 mt-0.5">Catatan: {{ $du->notes }}</p>
-                                        @endif
-                                    </div>
-                                    <form action="{{ route('admin.units.restore', $du->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
-                                            &check; Pulihkan ke Ready
-                                        </button>
-                                    </form>
-                                </div>
-                            @endforeach
+                <!-- Pill Kategori Cepat -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 pt-1 border-t border-neutral-100">
+                    <button
+                        type="button"
+                        data-cat-pill=""
+                        onclick="selectStockCategoryPill('')"
+                        class="stock-cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer bg-revRed text-white shadow-2xs"
+                    >
+                        Semua Kategori <span class="ml-1 opacity-80">({{ $stockProducts->count() }})</span>
+                    </button>
+                    @foreach($stockGroupedByCategory as $catName => $catItems)
+                        <button
+                            type="button"
+                            data-cat-pill="{{ strtolower($catName) }}"
+                            onclick="selectStockCategoryPill('{{ strtolower($catName) }}')"
+                            class="stock-cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer bg-neutral-100 text-neutral-700 hover:bg-rose-50 hover:text-revRed"
+                        >
+                            {{ $catName }} <span class="ml-1 opacity-70">({{ $catItems->count() }})</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            @if(isset($damagedOrMaintUnits) && $damagedOrMaintUnits->isNotEmpty())
+                <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-extrabold text-revRed">Daftar Unit Sedang Rusak / Perawatan ({{ $damagedOrMaintUnits->count() }} Unit Ditarik dari Katalog)</p>
+                            <p class="text-[11px] text-neutral-600">Unit di bawah ini sedang tidak dihitung sebagai stok <em>Ready</em> di Katalog publik. Klik <strong>Pulihkan ke Ready</strong> apabila sudah selesai diperbaiki/diganti.</p>
                         </div>
                     </div>
-                @endif
+                    <div class="divide-y divide-rose-200/70 bg-white rounded-xl border border-rose-200 px-4">
+                        @foreach($damagedOrMaintUnits as $du)
+                            <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                <div>
+                                    <span class="font-bold text-neutral-900">{{ $du->product_name }}</span>
+                                    <span class="ml-1.5 px-2 py-0.5 rounded bg-neutral-900 text-white font-mono text-[10px] font-bold">{{ $du->unit_code }}</span>
+                                    <span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-revRed text-[10px] font-bold uppercase">{{ $du->condition_status }}</span>
+                                    @if($du->notes)
+                                        <p class="text-[11px] text-neutral-500 mt-0.5">Catatan: {{ $du->notes }}</p>
+                                    @endif
+                                </div>
+                                <form action="{{ route('admin.units.restore', $du->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
+                                        &check; Pulihkan ke Ready
+                                    </button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
-                <div class="overflow-x-auto max-h-[640px] overflow-y-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-neutral-50 text-neutral-500 font-semibold border-b border-neutral-100 sticky top-0 z-10">
-                            <tr>
-                                <th class="py-3 px-5">Produk / Kode Unit</th>
-                                <th class="py-3 px-5">Kategori</th>
-                                <th class="py-3 px-5">Harga (8 Jam / 1 Hari)</th>
-                                <th class="py-3 px-5 text-center">Total</th>
-                                <th class="py-3 px-5 text-center">Tersedia</th>
-                                <th class="py-3 px-5 text-center">Disewa</th>
-                                <th class="py-3 px-5 text-center">Perawatan</th>
-                                <th class="py-3 px-5">Status</th>
-                                <th class="py-3 px-5 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="admin-stock-tbody" class="divide-y divide-neutral-100">
-                            @foreach($stockProducts as $sp)
+            <!-- Katalog Stok Produk Dikelompokkan Langsung per Kategori -->
+            <div id="admin-stock-catalog" class="space-y-8">
+                @foreach($stockGroupedByCategory as $catName => $catProducts)
+                    @php
+                        $catTotalUnits = $catProducts->sum(fn($p) => $p->units->count());
+                        $catRentedUnits = $catProducts->sum(fn($p) => $p->units->whereIn('id', $rentedUnitIds ?? collect())->count());
+                        $catMaintUnits = $catProducts->sum(fn($p) => $p->units->whereIn('condition_status', ['maintenance', 'damaged'])->count());
+                        $catReadyUnits = $catProducts->sum(fn($p) => max(0, $p->units->where('condition_status', 'available')->count() - $p->units->whereIn('id', $rentedUnitIds ?? collect())->count()));
+                        $subCatNames = $catProducts->map(fn($p) => $p->category?->name)->filter()->unique()->values();
+                    @endphp
+                    <div
+                        class="admin-stock-category-section space-y-4"
+                        data-parent-cat="{{ strtolower($catName) }}"
+                    >
+                        <!-- Header Kategori -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-neutral-200">
+                            <div class="flex items-center gap-3">
+                                <span class="w-1.5 h-7 rounded-full bg-revRed shrink-0"></span>
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h2 class="text-lg sm:text-xl font-black text-neutral-900 font-heading tracking-tight">{{ $catName }}</h2>
+                                        <span class="cat-visible-badge px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[11px] font-bold">
+                                            {{ $catProducts->count() }} produk
+                                        </span>
+                                    </div>
+                                    @if($subCatNames->count() > 1)
+                                        <p class="text-[11px] text-neutral-400 mt-0.5">
+                                            Sub-kategori: {{ $subCatNames->implode(' • ') }}
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Ready: {{ $catReadyUnits }}</span>
+                                <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Disewa: {{ $catRentedUnits }}</span>
+                                @if($catMaintUnits > 0)
+                                    <span class="px-2.5 py-1 rounded-full bg-rose-50 text-revRed border border-rose-200">Perawatan: {{ $catMaintUnits }}</span>
+                                @endif
+                                <span class="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700">Total: {{ $catTotalUnits }} unit</span>
+                            </div>
+                        </div>
+
+                        <!-- Grid Kartu Produk Gaya Katalog -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            @foreach($catProducts as $sp)
                                 @php
                                     $totalUnits = $sp->units->count();
                                     $rentedCount = $sp->units->whereIn('id', $rentedUnitIds ?? collect())->count();
@@ -351,63 +416,151 @@
                                     $availCount = max(0, $sp->units->where('condition_status', 'available')->count() - $rentedCount);
                                     $rate8h = $sp->rates->firstWhere('rate_code', '8_hours')?->price;
                                     $rate1d = $sp->rates->firstWhere('rate_code', '1_day')?->price ?? $sp->rates->min('price') ?? 0;
-                                    $firstCode = $sp->units->sortBy('unit_code')->first()?->unit_code ?? '-';
-                                    $lastCode = $sp->units->sortByDesc('unit_code')->first()?->unit_code ?? '-';
-                                    $skuDisplay = $totalUnits > 1 ? "{$firstCode} s/d {$lastCode}" : $firstCode;
+                                    $sortedUnits = $sp->units->sortBy('unit_code');
+                                    $firstCode = $sortedUnits->first()?->unit_code ?? '-';
+                                    $lastCode = $sortedUnits->last()?->unit_code ?? '-';
+                                    $skuDisplay = $totalUnits > 1 ? "{$firstCode} – {$lastCode}" : $firstCode;
+                                    $allUnitCodes = $sortedUnits->pluck('unit_code')->implode(' ');
                                     $parentCat = $sp->category?->parent?->name ?? $sp->category?->name ?? 'Lainnya';
                                     $subCat = $sp->category?->name ?? '-';
                                 @endphp
-                                <tr
-                                    class="admin-stock-row hover:bg-neutral-50/70 transition"
-                                    data-search="{{ strtolower($sp->name . ' ' . $sp->brand . ' ' . $subCat . ' ' . $firstCode . ' ' . ($sp->description ?? '')) }}"
+                                <div
+                                    class="admin-stock-card bg-white rounded-2xl border border-revBorder hover:border-neutral-400 p-3.5 flex flex-col justify-between transition duration-200 shadow-2xs hover:shadow-md group"
+                                    data-search="{{ strtolower($sp->name . ' ' . $sp->brand . ' ' . $parentCat . ' ' . $subCat . ' ' . $allUnitCodes . ' ' . ($sp->description ?? '')) }}"
                                     data-parent-cat="{{ strtolower($parentCat) }}"
                                     data-stock-tier="{{ $availCount <= 1 ? 'single' : 'available' }}"
+                                    data-rented="{{ $rentedCount }}"
+                                    data-maint="{{ $maintCount }}"
+                                    data-avail="{{ $availCount }}"
                                 >
-                                    <td class="py-3.5 px-5">
-                                        <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-lg bg-neutral-100 border border-neutral-200 overflow-hidden flex items-center justify-center shrink-0">
-                                                <img src="{{ $sp->imageUrl(120) }}" alt="{{ $sp->name }}" loading="lazy" class="w-full h-full object-cover">
+                                    <div>
+                                        <!-- Gambar Produk + Badge Status & Sub-Kategori -->
+                                        <div class="aspect-4/3 rounded-xl bg-neutral-100 flex items-center justify-center relative overflow-hidden mb-3">
+                                            <span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-revRed text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                                                {{ $subCat }}
+                                            </span>
+                                            @if($availCount === 0)
+                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-revRed text-white">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                                                    Habis (0 Unit)
+                                                </span>
+                                            @elseif($availCount === 1)
+                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                    Stok 1 Unit
+                                                </span>
+                                            @else
+                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                    Ready ({{ $availCount }} Unit)
+                                                </span>
+                                            @endif
+                                            <img
+                                                src="{{ $sp->imageUrl(420) }}"
+                                                alt="{{ $sp->name }}"
+                                                loading="lazy"
+                                                class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                            >
+                                        </div>
+
+                                        <!-- Identitas Produk -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-[10px] text-revSubtext uppercase font-bold truncate">{{ $sp->brand ?: $parentCat }}</span>
+                                                <span class="text-[10px] text-neutral-400 font-mono shrink-0">{{ $skuDisplay }}</span>
+                                            </div>
+                                            <h3 class="text-xs sm:text-sm font-bold text-neutral-900 group-hover:text-revRed transition line-clamp-2 min-h-[2.25rem]">
+                                                {{ $sp->name }}
+                                            </h3>
+                                        </div>
+
+                                        <!-- Ringkasan 4 Angka Stok -->
+                                        <div class="grid grid-cols-4 gap-1.5 mt-3 p-2 rounded-xl bg-neutral-50 border border-neutral-100 text-center">
+                                            <div>
+                                                <p class="text-[9px] text-neutral-400 font-semibold">Total</p>
+                                                <p class="text-xs font-extrabold text-neutral-800">{{ $totalUnits }}</p>
                                             </div>
                                             <div>
-                                                <p class="font-bold text-neutral-900">{{ $sp->name }}</p>
-                                                <p class="text-[10px] text-neutral-400 font-mono">{{ $skuDisplay }}</p>
+                                                <p class="text-[9px] text-neutral-400 font-semibold">Ready</p>
+                                                <p class="text-xs font-extrabold {{ $availCount > 0 ? 'text-emerald-700' : 'text-revRed' }}">{{ $availCount }}</p>
+                                            </div>
+                                            <div>
+                                                <p class="text-[9px] text-neutral-400 font-semibold">Disewa</p>
+                                                <p class="text-xs font-extrabold {{ $rentedCount > 0 ? 'text-indigo-700' : 'text-neutral-500' }}">{{ $rentedCount }}</p>
+                                            </div>
+                                            <div>
+                                                <p class="text-[9px] text-neutral-400 font-semibold">Rawat</p>
+                                                <p class="text-xs font-extrabold {{ $maintCount > 0 ? 'text-revRed' : 'text-neutral-500' }}">{{ $maintCount }}</p>
                                             </div>
                                         </div>
-                                    </td>
-                                    <td class="py-3.5 px-5">
-                                        <span class="font-semibold text-neutral-800 block">{{ $subCat }}</span>
-                                        <span class="text-[10px] text-neutral-400">{{ $parentCat }}</span>
-                                    </td>
-                                    <td class="py-3.5 px-5 font-semibold text-neutral-900">
-                                        @if($rate8h)
-                                            <span class="text-neutral-500 font-normal text-[11px]">Rp{{ number_format($rate8h, 0, ',', '.') }} /</span>
+
+                                        <!-- Pelacakan Kode Unit Fisik -->
+                                        @if($sortedUnits->isNotEmpty())
+                                            <div class="mt-2.5 flex flex-wrap gap-1">
+                                                @foreach($sortedUnits->take(4) as $u)
+                                                    @php
+                                                        $uIsRented = ($rentedUnitIds ?? collect())->contains($u->id);
+                                                        $uBadgeClass = $uIsRented
+                                                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                                            : (in_array($u->condition_status, ['maintenance', 'damaged'], true)
+                                                                ? 'bg-rose-50 text-revRed border-rose-200'
+                                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                                                        $uDotClass = $uIsRented
+                                                            ? 'bg-indigo-500'
+                                                            : (in_array($u->condition_status, ['maintenance', 'damaged'], true)
+                                                                ? 'bg-revRed'
+                                                                : 'bg-emerald-500');
+                                                        $uTitle = $uIsRented ? 'Sedang Disewa' : ucfirst($u->condition_status);
+                                                    @endphp
+                                                    <span title="{{ $u->unit_code }} — {{ $uTitle }}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold {{ $uBadgeClass }}">
+                                                        <span class="w-1.5 h-1.5 rounded-full {{ $uDotClass }}"></span>
+                                                        {{ $u->unit_code }}
+                                                    </span>
+                                                @endforeach
+                                                @if($sortedUnits->count() > 4)
+                                                    <span class="px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-500 text-[9px] font-bold">
+                                                        +{{ $sortedUnits->count() - 4 }} lagi
+                                                    </span>
+                                                @endif
+                                            </div>
                                         @endif
-                                        <span>Rp{{ number_format($rate1d, 0, ',', '.') }}</span>
-                                    </td>
-                                    <td class="py-3.5 px-5 text-center font-bold text-neutral-800">{{ $totalUnits }}</td>
-                                    <td class="py-3.5 px-5 text-center font-extrabold text-emerald-700">{{ $availCount }}</td>
-                                    <td class="py-3.5 px-5 text-center font-medium text-neutral-700">{{ $rentedCount }}</td>
-                                    <td class="py-3.5 px-5 text-center font-medium text-neutral-700">{{ $maintCount }}</td>
-                                    <td class="py-3.5 px-5">
-                                        @if($availCount > 0)
-                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Tersedia</span>
-                                        @else
-                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Habis Disewa</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-3.5 px-5 text-right">
+                                    </div>
+
+                                    <!-- Footer Tarif & Aksi Atur Stok -->
+                                    <div class="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
+                                        <div>
+                                            <span class="text-xs font-extrabold text-revRed block font-heading">
+                                                Rp{{ number_format($rate1d, 0, ',', '.') }}
+                                            </span>
+                                            <span class="text-[10px] text-neutral-400">
+                                                @if($rate8h)
+                                                    8j: Rp{{ number_format($rate8h, 0, ',', '.') }} &bull; 1h
+                                                @else
+                                                    / hari
+                                                @endif
+                                            </span>
+                                        </div>
                                         <button
                                             type="button"
-                                            onclick="selectStockProductForAdjust(@js($sp->name), @js($firstCode), @js($subCat), {{ $totalUnits }}, {{ $availCount }}, {{ $rentedCount }}, {{ $maintCount }})"
-                                            class="font-semibold text-neutral-600 hover:text-revRed cursor-pointer"
+                                            onclick="selectStockProductForAdjust({{ $sp->id }}, @js($sp->name), @js($firstCode), @js($subCat), {{ $totalUnits }}, {{ $availCount }}, {{ $rentedCount }}, {{ $maintCount }})"
+                                            class="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-revRed text-white text-[11px] font-bold transition shadow-2xs cursor-pointer"
                                         >
-                                            Atur stok
+                                            Atur stok &rarr;
                                         </button>
-                                    </td>
-                                </tr>
+                                    </div>
+                                </div>
                             @endforeach
-                        </tbody>
-                    </table>
+                        </div>
+                    </div>
+                @endforeach
+
+                <!-- Empty State Saat Filter Tidak Menemukan Produk -->
+                <div id="admin-stock-empty-state" class="hidden bg-white rounded-2xl border border-revBorder p-10 text-center">
+                    <p class="text-sm font-bold text-neutral-800">Tidak ada produk yang cocok dengan filter</p>
+                    <p class="text-xs text-neutral-500 mt-1">Coba ubah kata kunci pencarian, kategori, atau status stok.</p>
+                    <button type="button" onclick="resetAdminStockFilters()" class="mt-4 px-4 py-2 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold cursor-pointer transition">
+                        Reset Semua Filter
+                    </button>
                 </div>
             </div>
 
@@ -418,13 +571,17 @@
                 $firstItemCode = $firstStockItem?->units->sortBy('unit_code')->first()?->unit_code ?? '-';
                 $firstItemCat = $firstStockItem?->category?->name ?? '-';
             @endphp
-            <div id="stock-adjust-drawer" class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-6">
+            <form action="{{ route('admin.stock.adjust') }}" method="POST" id="stock-adjust-drawer" class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-6">
+                @csrf
+                <input type="hidden" name="product_id" id="adj-product-id" value="{{ $firstStockItem->id ?? '' }}">
+                <input type="hidden" name="adjust_type" id="adj-type-input" value="add">
+
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
                     <div class="flex items-center gap-3">
-                        <h2 class="text-base sm:text-lg font-extrabold text-neutral-900 font-heading">Penyesuaian stok</h2>
-                        <span class="px-3 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Draf perubahan</span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-neutral-900 font-heading">Penyesuaian stok fisik</h2>
+                        <span class="px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Tersambung Database</span>
                     </div>
-                    <span class="text-xs text-neutral-400">Pilih produk pada tabel di atas untuk melihat simulasi</span>
+                    <span class="text-xs text-neutral-400">Klik <strong>Atur stok</strong> pada kartu produk di atas untuk memilih produk</span>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -449,23 +606,23 @@
                         <div>
                             <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Jenis penyesuaian</label>
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" id="btn-adj-add" onclick="setAdjustType('add')" class="py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs">Tambah stok</button>
-                                <button type="button" id="btn-adj-sub" onclick="setAdjustType('sub')" class="py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center">Kurangi stok</button>
+                                <button type="button" id="btn-adj-add" onclick="setAdjustType('add')" class="py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs cursor-pointer">Tambah stok</button>
+                                <button type="button" id="btn-adj-sub" onclick="setAdjustType('sub')" class="py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center cursor-pointer">Kurangi stok</button>
                             </div>
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Jumlah unit</label>
                             <div class="flex items-center gap-3">
-                                <button type="button" onclick="changeQty(-1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm">&minus;</button>
-                                <input type="number" id="adj-qty" value="1" min="1" oninput="syncAdjustPreview()" class="w-16 text-center py-1.5 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-900">
-                                <button type="button" onclick="changeQty(1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm">&plus;</button>
+                                <button type="button" onclick="changeQty(-1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&minus;</button>
+                                <input type="number" name="quantity" id="adj-qty" value="1" min="1" max="50" required oninput="syncAdjustPreview()" class="w-16 text-center py-1.5 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-900">
+                                <button type="button" onclick="changeQty(1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&plus;</button>
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Alasan</label>
-                            <input type="text" value="Pembelian baru" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400">
+                            <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Alasan penyesuaian *</label>
+                            <input type="text" name="reason" required minlength="3" value="Pembelian unit baru" placeholder="Contoh: Pembelian unit baru / Unit dijual / Afkir" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400">
                         </div>
                     </div>
 
@@ -482,12 +639,11 @@
                             </div>
                         </div>
                         <div class="flex items-center justify-end gap-3 pt-2">
-                            <button type="button" class="px-5 py-2.5 rounded-full border border-neutral-300 text-neutral-800 text-xs font-bold hover:bg-neutral-50 transition">Batal</button>
-                            <button type="button" onclick="alert('Penyesuaian stok berhasil disimpan!')" class="px-5 py-2.5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs transition">Simpan perubahan</button>
+                            <button type="submit" class="w-full py-2.5 px-5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs transition cursor-pointer">Simpan Perubahan Stok</button>
                         </div>
                     </div>
                 </div>
-            </div>
+            </form>
         </section>
 
         <!-- ========================================== -->
@@ -691,8 +847,25 @@
                                                 <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Semua Bagus</span>
                                             @endif
                                         </td>
-                                        <td class="py-2.5 px-3 text-right font-bold {{ $done->late_fee_total > 0 ? 'text-revRed' : 'text-neutral-600' }}">
-                                            Rp {{ number_format($done->late_fee_total, 0, ',', '.') }}
+                                        @php
+                                            $lateFeeVal = (float) ($done->late_fee_total ?? 0);
+                                            $damageFeeVal = (float) ($done->damage_fee_total ?? 0);
+                                            $totalPenaltyVal = $lateFeeVal + $damageFeeVal;
+                                        @endphp
+                                        <td class="py-2.5 px-3 text-right">
+                                            <span class="font-bold {{ $totalPenaltyVal > 0 ? 'text-revRed' : 'text-neutral-600' }}">
+                                                Rp {{ number_format($totalPenaltyVal, 0, ',', '.') }}
+                                            </span>
+                                            @if($totalPenaltyVal > 0)
+                                                <div class="text-[10px] text-neutral-500 mt-0.5 space-x-1">
+                                                    @if($lateFeeVal > 0)
+                                                        <span>Telat: Rp {{ number_format($lateFeeVal, 0, ',', '.') }}</span>
+                                                    @endif
+                                                    @if($damageFeeVal > 0)
+                                                        <span>Rusak: Rp {{ number_format($damageFeeVal, 0, ',', '.') }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         </td>
                                         <td class="py-2.5 px-3 text-center">
                                             <a href="{{ route('admin.returns.show', $done->order_code) }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-300 hover:bg-neutral-50 text-neutral-700 text-[11px] font-semibold transition">
@@ -717,13 +890,72 @@
                 <p class="text-xs sm:text-sm text-neutral-500 mt-1">Cetak struk pembayaran dan surat serah terima alat untuk tanda tangan basah.</p>
             </div>
 
-            <!-- Order Header Strip -->
-            <div class="bg-white rounded-2xl border border-revBorder p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <span class="font-bold text-base text-neutral-900 font-heading">#RP-1056 &bull; Nabila Putri</span>
-                    <p class="text-xs text-neutral-400 mt-0.5">Pembayaran tunai lunas &bull; 20 November 2026, 10.04 WIB</p>
+            @php
+                $defaultPrintOrder = $ordersList->first();
+                $defaultPrintCode = $defaultPrintOrder->order_code ?? '#RP-1056';
+                $defaultPrintCustomer = $defaultPrintOrder->customer_name ?? 'Nabila Putri';
+                $defaultPrintPayLabel = $defaultPrintOrder
+                    ? (in_array($defaultPrintOrder->payment_status, ['paid', 'fully_paid'], true)
+                        ? 'Pembayaran lunas 100%'
+                        : ($defaultPrintOrder->payment_status === 'dp_paid'
+                            ? 'DP 60% masuk'
+                            : ($defaultPrintOrder->payment_status === 'forfeited' ? 'DP hangus (No-Show)' : 'Belum bayar')))
+                    : 'Pembayaran tunai lunas';
+                $defaultPrintDate = $defaultPrintOrder?->created_at
+                    ? \Carbon\Carbon::parse($defaultPrintOrder->created_at)->format('d M Y, H:i') . ' WIB'
+                    : '20 November 2026, 10.04 WIB';
+            @endphp
+
+            <!-- Order Header Strip + Selector Ganti Pesanan -->
+            <div class="bg-white rounded-2xl border border-revBorder p-5 shadow-xs space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <span id="print-selected-header" class="font-bold text-base text-neutral-900 font-heading">{{ $defaultPrintCode }} &bull; {{ $defaultPrintCustomer }}</span>
+                        <p id="print-selected-meta" class="text-xs text-neutral-400 mt-0.5">{{ $defaultPrintPayLabel }} &bull; {{ $defaultPrintDate }}</p>
+                    </div>
+                    <button type="button" onclick="togglePrintOrderPicker()" class="px-4 py-2 rounded-full border border-neutral-300 text-xs font-semibold text-neutral-700 hover:border-revRed hover:text-revRed hover:bg-rose-50/40 transition cursor-pointer">
+                        Ganti pesanan
+                    </button>
                 </div>
-                <button type="button" class="px-4 py-2 rounded-full border border-neutral-300 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">Ganti pesanan</button>
+
+                <!-- Dropdown Pencarian & Pilihan Pesanan -->
+                <div id="print-order-picker" class="hidden pt-3 border-t border-neutral-100 space-y-2.5">
+                    <input
+                        type="text"
+                        id="print-order-search"
+                        oninput="filterPrintOrderList()"
+                        placeholder="Ketik kode booking atau nama pelanggan..."
+                        class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs placeholder-neutral-400 focus:outline-none focus:border-revRed"
+                    >
+                    <div id="print-order-list" class="max-h-52 overflow-y-auto divide-y divide-neutral-100 border border-neutral-200 rounded-xl bg-neutral-50/50">
+                        @forelse($ordersList as $pOrd)
+                            @php
+                                $pOrdPayLabel = in_array($pOrd->payment_status, ['paid', 'fully_paid'], true)
+                                    ? 'Lunas 100%'
+                                    : ($pOrd->payment_status === 'dp_paid'
+                                        ? 'DP 60% Masuk'
+                                        : ($pOrd->payment_status === 'forfeited' ? 'DP Hangus' : 'Menunggu DP'));
+                                $pOrdDate = $pOrd->created_at
+                                    ? \Carbon\Carbon::parse($pOrd->created_at)->format('d M Y, H:i') . ' WIB'
+                                    : '-';
+                            @endphp
+                            <button
+                                type="button"
+                                class="print-order-option w-full px-3.5 py-2.5 text-left hover:bg-white flex items-center justify-between gap-2 text-xs transition cursor-pointer"
+                                data-search="{{ strtolower($pOrd->order_code . ' ' . $pOrd->customer_name) }}"
+                                onclick="selectPrintOrder(@js($pOrd->order_code), @js($pOrd->customer_name), @js($pOrdPayLabel), @js($pOrdDate))"
+                            >
+                                <div>
+                                    <span class="font-mono font-bold text-neutral-900">{{ $pOrd->order_code }}</span>
+                                    <span class="text-neutral-500 ml-1.5">&bull; {{ $pOrd->customer_name }}</span>
+                                </div>
+                                <span class="text-[10px] font-bold text-neutral-500 shrink-0">{{ $pOrdPayLabel }}</span>
+                            </button>
+                        @empty
+                            <div class="p-3 text-center text-xs text-neutral-400">Belum ada data pesanan.</div>
+                        @endforelse
+                    </div>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -760,7 +992,7 @@
                             <div><label class="block text-neutral-400 mb-1">Skala</label><input type="text" value="100%" class="w-full px-3 py-2 border rounded-xl font-bold"></div>
                         </div>
 
-                        <a id="btn-main-print" href="{{ route('admin.print.receipt_80') }}" target="_blank" class="w-full py-3 rounded-xl bg-revRed hover:bg-revRedHover text-white font-bold text-xs shadow-xs transition block text-center">
+                        <a id="btn-main-print" href="{{ route('admin.print.receipt_80', ['order' => $defaultPrintCode]) }}" target="_blank" class="w-full py-3 rounded-xl bg-revRed hover:bg-revRedHover text-white font-bold text-xs shadow-xs transition block text-center">
                             Cetak Struk 80 mm
                         </a>
                     </div>
@@ -769,7 +1001,7 @@
                     <div class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-3">
                         <h2 class="text-sm font-bold text-neutral-900 font-heading">Packing Slip A4</h2>
                         <p class="text-xs text-neutral-500 leading-relaxed">Memuat kode unit, aksesori, kondisi awal, waktu kembali dan kolom tanda tangan penyewa serta petugas.</p>
-                        <a href="{{ route('admin.print.packing_slip') }}" target="_blank" class="px-5 py-2 rounded-full border border-neutral-300 text-xs font-bold text-neutral-800 hover:bg-neutral-50 inline-block">
+                        <a id="btn-packing-slip-print" href="{{ route('admin.print.packing_slip', ['order' => $defaultPrintCode]) }}" target="_blank" class="px-5 py-2 rounded-full border border-neutral-300 text-xs font-bold text-neutral-800 hover:bg-neutral-50 inline-block">
                             Cetak Packing Slip A4
                         </a>
                     </div>
@@ -793,13 +1025,13 @@
                             </div>
 
                             <div class="border-t border-b border-dashed border-neutral-300 py-2 space-y-0.5 text-[10px]">
-                                <p><strong>#RP-1056</strong></p>
-                                <p>20 Nov 2026 &bull; 10.04 WIB</p>
-                                <p>Kasir: Dina &bull; Booking Website</p>
+                                <p><strong id="print-preview-order-code">{{ $defaultPrintCode }}</strong></p>
+                                <p id="print-preview-order-date">{{ $defaultPrintDate }}</p>
+                                <p>Kasir: {{ auth()->user()->name ?? 'Admin' }} &bull; Booking Website</p>
                             </div>
 
                             <div class="space-y-1 text-[11px]">
-                                <p>Penyewa: <strong>Nabila Putri</strong></p>
+                                <p>Penyewa: <strong id="print-preview-customer">{{ $defaultPrintCustomer }}</strong></p>
                                 <p>Sony A6400 + kit 16–50 mm</p>
                                 <p class="text-neutral-500">Unit: CAM-A6400-01</p>
                                 <p class="text-[10px]">20 Nov 10.00 &ndash; 22 Nov 10.00 WIB</p>
@@ -829,135 +1061,156 @@
         </section>
 
         <!-- ========================================== -->
-        <!-- 8. USULAN BLACKLIST (Frame 173:1332)       -->
+        <!-- 8. USULAN BLACKLIST (TERHUBUNG DATABASE)   -->
         <!-- ========================================== -->
         <section id="tab-blacklist_proposal" class="admin-tab-pane space-y-6 hidden">
+            @php
+                $blReasonLabels = [
+                    'non_technical_late' => 'Terlambat Pengembalian / Tidak Bisa Dihubungi',
+                    'technical_return' => 'Kerusakan Alat / Klaim Belum Dibayar',
+                    'uncooperative_dispute' => 'Tidak Kooperatif / Sengketa Pembayaran',
+                    'general_attitude' => 'Pelanggaran Etika / Sikap Buruk',
+                    'external_vendor' => 'Laporan Blacklist Vendor Eksternal',
+                ];
+                $blPendingCnt = $blacklistProposals->where('status', 'pending_owner_approval')->count();
+                $blApprovedCnt = $blacklistProposals->where('status', 'approved')->count();
+                $blRejectedCnt = $blacklistProposals->where('status', 'rejected')->count();
+            @endphp
+
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Pengusulan blacklist pelanggan</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Ajukan sanksi dengan dasar transaksi dan bukti. Keputusan akhir ada pada Owner.</p>
+                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Ajukan sanksi dengan dasar transaksi dan kronologi nyata. Keputusan persetujuan akhir berada di tangan Owner.</p>
             </div>
 
             <!-- Warning Notice Banner -->
             <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                <span class="font-bold">Kasir hanya mengajukan, bukan menyetujui blacklist.</span> Pengajuan baru berstatus Pending. Pembatasan penyewaan baru berlaku setelah disetujui Owner.
+                <span class="font-bold">Admin hanya mengajukan, bukan menyetujui blacklist.</span> Pengajuan baru berstatus <strong>Pending Owner</strong>. Pemblokiran booking baru berlaku otomatis setelah disetujui Owner via prosedur <code class="font-mono">sp_verify_customer_blacklist</code>.
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- Form Pengajuan Baru (8 cols) -->
-                <div class="lg:col-span-8 bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
-                    <div class="flex items-center justify-between pb-3 border-b border-neutral-100">
-                        <h2 class="text-sm font-bold text-neutral-900 font-heading">Pengajuan baru</h2>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Draf &bull; Belum dikirim</span>
-                    </div>
+            <!-- Form Pengajuan Baru ke customer_blacklists -->
+            <form action="{{ route('admin.blacklist.propose') }}" method="POST" class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
+                @csrf
+                <div class="flex items-center justify-between pb-3 border-b border-neutral-100">
+                    <h2 class="text-sm font-bold text-neutral-900 font-heading">Form Pengajuan Usulan Blacklist Baru</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Status Awal: Pending Owner</span>
+                </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs text-neutral-600 mb-1">Pesanan terkait *</label>
-                            <input type="text" value="#RP-1040" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 font-mono text-xs font-bold text-neutral-900">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-neutral-600 mb-1">Nama pelanggan *</label>
-                            <input type="text" value="Rizky Akbar" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-bold text-neutral-900">
-                        </div>
-                    </div>
-
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs text-neutral-600 mb-1">Alasan pengajuan *</label>
-                        <select class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900">
-                            <option selected>Terlambat berhari-hari</option>
-                            <option>Pelanggan kabur / tidak dapat dihubungi</option>
-                            <option>Tidak membayar denda / klaim kerusakan</option>
-                            <option>Identitas jaminan bermasalah</option>
+                        <label class="block text-xs font-semibold text-neutral-700 mb-1">Pilih Pelanggan Terdaftar *</label>
+                        <select name="customer_profile_id" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900">
+                            <option value="">-- Pilih dari daftar pelanggan (atau isi identitas manual di bawah) --</option>
+                            @foreach($customerProfilesList as $cp)
+                                <option value="{{ $cp->id }}">
+                                    {{ $cp->full_name }} (NIK: {{ $cp->nik ?? '-' }} &bull; WA: {{ $cp->phone_whatsapp ?? '-' }}){{ $cp->is_blacklisted ? ' [SUDAH BLACKLIST]' : '' }}
+                                </option>
+                            @endforeach
                         </select>
                     </div>
-
                     <div>
-                        <label class="block text-xs text-neutral-600 mb-1">Kronologi & upaya penagihan *</label>
-                        <textarea rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 leading-relaxed">Unit belum kembali sejak 17 Nov pukul 12.00. Tiga kali dihubungi pada 18–20 Nov tanpa respons. Denda keterlambatan belum dibayar.</textarea>
-                    </div>
-
-                    <div class="space-y-2 text-xs">
-                        <p class="font-bold text-neutral-800">Bukti pendukung</p>
-                        <p class="text-neutral-500 text-[11px]">&check; Referensi transaksi & batas pengembalian #RP-1040</p>
-                        <p class="text-neutral-500 text-[11px]">&check; Catatan kontak pelanggan 18–20 November</p>
-                        <button type="button" class="px-4 py-1.5 rounded-full border border-neutral-300 text-xs font-semibold hover:bg-neutral-50">+ Tambah bukti pendukung</button>
-                    </div>
-
-                    <label class="flex items-center gap-2 text-xs text-neutral-600 cursor-pointer pt-2">
-                        <input type="checkbox" checked class="rounded text-revRed focus:ring-revRed">
-                        <span>Saya memastikan kronologi dan bukti sesuai kejadian di toko.</span>
-                    </label>
-
-                    <div class="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
-                        <button type="button" class="px-5 py-2.5 rounded-full border border-neutral-300 text-neutral-800 text-xs font-bold hover:bg-neutral-50">Simpan draf</button>
-                        <button type="button" class="px-5 py-2.5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs">Ajukan Blacklist</button>
+                        <label class="block text-xs font-semibold text-neutral-700 mb-1">No. Booking Terkait (Opsional)</label>
+                        <input type="text" name="order_code_ref" placeholder="Contoh: REV-20261130-HYLS" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 font-mono text-xs font-bold text-neutral-900">
                     </div>
                 </div>
 
-                <!-- Right: Ringkasan Kasus (4 cols) -->
-                <div class="lg:col-span-4 bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
-                    <h2 class="text-sm font-bold text-neutral-900 font-heading">Ringkasan kasus</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <p class="text-base font-black text-neutral-900">Rizky Akbar</p>
-                        <p class="text-xs text-neutral-400 font-mono">Sony A6400 &bull; CAM-A6400-04</p>
+                        <label class="block text-xs text-neutral-500 mb-1">NIK Manual (jika belum terdaftar)</label>
+                        <input type="text" name="identifier_nik" placeholder="16 digit NIK" class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
                     </div>
-
-                    <div class="space-y-1 text-xs text-neutral-600 border-t border-neutral-100 pt-3">
-                        <p><span class="text-neutral-400">Batas kembali:</span> 17 Nov 2026 &bull; 12.00 WIB</p>
-                        <p><span class="text-neutral-400">Diperiksa pada:</span> 20 Nov 2026 &bull; 12.00 WIB</p>
-                        <p class="font-bold text-revRed">Keterlambatan: 72 jam &bull; 3 hari</p>
-                        <p class="font-bold text-neutral-900">Status unit: Belum dikembalikan</p>
+                    <div>
+                        <label class="block text-xs text-neutral-500 mb-1">No. WA Manual</label>
+                        <input type="text" name="identifier_phone" placeholder="08..." class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
                     </div>
-
-                    <div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-1">
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-revRed">DENDA BELUM DIBAYAR</p>
-                        <p class="text-2xl font-black text-revRed font-heading">Rp1.800.000</p>
-                        <p class="text-[10px] text-neutral-500">72 jam &times; Rp25.000/jam &bull; Tarif dasar: Rp250.000 / 24 jam</p>
-                    </div>
-
-                    <div class="text-[11px] text-neutral-400 pt-1 space-y-0.5">
-                        <p>Pengaju: Dina / Kasir</p>
-                        <p>Penerima keputusan: Owner REV PICTURE</p>
+                    <div>
+                        <label class="block text-xs text-neutral-500 mb-1">Instagram Manual</label>
+                        <input type="text" name="identifier_instagram" placeholder="@username" class="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900">
                     </div>
                 </div>
-            </div>
 
-            <!-- Riwayat Pengajuan Toko Table -->
+                <div>
+                    <label class="block text-xs font-semibold text-neutral-700 mb-1">Kategori Alasan Pengajuan *</label>
+                    <select name="reason_category" required class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900">
+                        @foreach($blReasonLabels as $rKey => $rLabel)
+                            <option value="{{ $rKey }}">{{ $rLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-neutral-700 mb-1">Kronologi Kejadian &amp; Upaya Penagihan *</label>
+                    <textarea name="description" rows="3" required minlength="10" placeholder="Jelaskan kronologi keterlambatan, kerusakan, atau sengketa secara rinci..." class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 leading-relaxed"></textarea>
+                </div>
+
+                <label class="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer pt-1">
+                    <input type="checkbox" name="confirm_accurate" value="1" required class="rounded text-revRed focus:ring-revRed">
+                    <span>Saya memastikan kronologi dan data pelaku sesuai dengan kejadian faktual di toko.</span>
+                </label>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
+                    <button type="submit" class="px-6 py-2.5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs cursor-pointer transition">
+                        Kirim Usulan Blacklist ke Owner &rarr;
+                    </button>
+                </div>
+            </form>
+
+            <!-- Riwayat Pengajuan Toko Table (LIVE DB) -->
             <div class="bg-white rounded-2xl border border-revBorder shadow-xs overflow-hidden">
-                <div class="p-5 flex items-center justify-between border-b border-neutral-100">
-                    <h2 class="text-sm font-bold text-neutral-900 font-heading">Riwayat pengajuan toko</h2>
-                    <span class="text-xs text-neutral-400">3 Pending &bull; 1 Approved &bull; 1 Rejected</span>
+                <div class="p-5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100">
+                    <h2 class="text-sm font-bold text-neutral-900 font-heading">Riwayat Usulan Blacklist Toko</h2>
+                    <span class="text-xs text-neutral-500 font-semibold">
+                        {{ $blPendingCnt }} Pending &bull; {{ $blApprovedCnt }} Approved &bull; {{ $blRejectedCnt }} Rejected
+                    </span>
                 </div>
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-neutral-50/70 text-neutral-500 font-semibold border-b border-neutral-100">
-                        <tr>
-                            <th class="py-3 px-5 font-mono">Pengajuan</th>
-                            <th class="py-3 px-5">Pelanggan</th>
-                            <th class="py-3 px-5">Alasan</th>
-                            <th class="py-3 px-5">Diajukan</th>
-                            <th class="py-3 px-5">Status</th>
-                            <th class="py-3 px-5 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-neutral-100">
-                        <tr>
-                            <td class="py-3.5 px-5 font-bold font-mono text-neutral-700">#BL-0021</td>
-                            <td class="py-3.5 px-5 font-bold text-neutral-900">Aditya Saputra <span class="text-neutral-400 font-normal">#RP-1038</span></td>
-                            <td class="py-3.5 px-5 text-neutral-600">Kerusakan alat; klaim belum lunas</td>
-                            <td class="py-3.5 px-5 text-neutral-500">20 Nov, 09.15</td>
-                            <td class="py-3.5 px-5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Pending</span></td>
-                            <td class="py-3.5 px-5 text-right text-revRed font-semibold cursor-pointer">Lihat detail</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3.5 px-5 font-bold font-mono text-neutral-700">#BL-0018</td>
-                            <td class="py-3.5 px-5 font-bold text-neutral-900">Yoga Pranata <span class="text-neutral-400 font-normal">#RP-1022</span></td>
-                            <td class="py-3.5 px-5 text-neutral-600">Unit belum kembali setelah tenggat</td>
-                            <td class="py-3.5 px-5 text-neutral-500">17 Nov, 14.10</td>
-                            <td class="py-3.5 px-5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Approved</span></td>
-                            <td class="py-3.5 px-5 text-right text-neutral-600 font-semibold cursor-pointer">Lihat keputusan</td>
-                        </tr>
-                    </tbody>
-                </table>
+                @if($blacklistProposals->isEmpty())
+                    <div class="py-10 text-center text-xs text-neutral-400">
+                        Belum ada usulan blacklist pelanggan yang diajukan.
+                    </div>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-neutral-50/70 text-neutral-500 font-semibold border-b border-neutral-100">
+                                <tr>
+                                    <th class="py-3 px-4 font-mono">ID</th>
+                                    <th class="py-3 px-4">Pelanggan &amp; Identitas</th>
+                                    <th class="py-3 px-4">Kategori &amp; Kronologi</th>
+                                    <th class="py-3 px-4">Pengaju</th>
+                                    <th class="py-3 px-4">Diajukan</th>
+                                    <th class="py-3 px-4 text-center">Status Keputusan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-neutral-100">
+                                @foreach($blacklistProposals as $bl)
+                                    <tr class="hover:bg-neutral-50/70 transition align-top">
+                                        <td class="py-3.5 px-4 font-bold font-mono text-neutral-700">#BL-{{ str_pad((string) $bl->id, 4, '0', STR_PAD_LEFT) }}</td>
+                                        <td class="py-3.5 px-4">
+                                            <p class="font-bold text-neutral-900">{{ $bl->customer_name ?? 'Non-Terdaftar' }}</p>
+                                            <p class="text-[11px] font-mono text-neutral-500">NIK: {{ $bl->identifier_nik ?? '-' }}</p>
+                                            <p class="text-[11px] font-mono text-neutral-500">WA: {{ $bl->identifier_phone ?? '-' }}</p>
+                                        </td>
+                                        <td class="py-3.5 px-4 max-w-md">
+                                            <span class="inline-block px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 text-[10px] font-bold mb-1">
+                                                {{ $blReasonLabels[$bl->reason_category] ?? $bl->reason_category }}
+                                            </span>
+                                            <p class="text-neutral-600 leading-relaxed">{{ $bl->description }}</p>
+                                        </td>
+                                        <td class="py-3.5 px-4 font-semibold text-neutral-700">{{ $bl->proposer_name ?? '-' }}</td>
+                                        <td class="py-3.5 px-4 text-neutral-500 whitespace-nowrap">{{ \Carbon\Carbon::parse($bl->created_at)->format('d M Y, H:i') }}</td>
+                                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                            @if($bl->status === 'approved')
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-revRed">APPROVED (BLACKLISTED)</span>
+                                            @elseif($bl->status === 'rejected')
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-neutral-100 text-neutral-600">REJECTED</span>
+                                            @else
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">PENDING OWNER</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
         </section>
 
@@ -1081,6 +1334,7 @@
                                         $opStatusLabel = match($ag->operational_status) {
                                             'pending_payment' => ['Menunggu DP', 'bg-amber-100 text-amber-800'],
                                             'confirmed' => ['Siap Diambil', 'bg-amber-100 text-amber-800'],
+                                            'no_show' => ['No-Show (DP Hangus)', 'bg-rose-100 text-rose-800'],
                                             'active_rented' => ['Sedang Disewa', 'bg-sky-100 text-sky-800'],
                                             'completed' => ['Selesai Kembali', 'bg-emerald-100 text-emerald-800'],
                                             default => [strtoupper($ag->operational_status), 'bg-neutral-100 text-neutral-700'],
@@ -1357,9 +1611,11 @@
         }
     }
 
-    function selectStockProductForAdjust(name, sku, cat, total, avail, rented, maint) {
+    function selectStockProductForAdjust(productId, name, sku, cat, total, avail, rented, maint) {
         selectedAdjBaseTotal = total;
         selectedAdjBaseAvail = avail;
+        const pidInput = document.getElementById('adj-product-id');
+        if (pidInput) pidInput.value = productId;
         document.getElementById('adj-product-name').innerText = name;
         document.getElementById('adj-product-meta').innerHTML = `${sku} &bull; ${cat}`;
         document.getElementById('adj-cur-total').innerText = total;
@@ -1387,23 +1643,73 @@
         if (countEl) countEl.innerText = `${visible} pesanan`;
     }
 
+    function selectStockCategoryPill(catVal) {
+        const selectEl = document.getElementById('stock-category-filter');
+        if (selectEl) selectEl.value = catVal;
+
+        document.querySelectorAll('.stock-cat-pill').forEach(pill => {
+            const isActive = (pill.dataset.catPill || '') === catVal;
+            pill.classList.toggle('bg-revRed', isActive);
+            pill.classList.toggle('text-white', isActive);
+            pill.classList.toggle('shadow-2xs', isActive);
+            pill.classList.toggle('bg-neutral-100', !isActive);
+            pill.classList.toggle('text-neutral-700', !isActive);
+        });
+
+        filterAdminStockTable();
+    }
+
+    function resetAdminStockFilters() {
+        const searchEl = document.getElementById('stock-search-input');
+        const statusEl = document.getElementById('stock-status-filter');
+        if (searchEl) searchEl.value = '';
+        if (statusEl) statusEl.value = '';
+        selectStockCategoryPill('');
+    }
+
     function filterAdminStockTable() {
         const q = (document.getElementById('stock-search-input')?.value || '').trim().toLowerCase();
         const cat = (document.getElementById('stock-category-filter')?.value || '').toLowerCase();
         const tier = (document.getElementById('stock-status-filter')?.value || '').toLowerCase();
-        let visible = 0;
+        let totalVisible = 0;
 
-        document.querySelectorAll('.admin-stock-row').forEach(row => {
-            const matchQ = !q || (row.dataset.search || '').includes(q);
-            const matchCat = !cat || (row.dataset.parentCat || '') === cat;
-            const matchTier = !tier || (row.dataset.stockTier || '') === tier;
-            const show = matchQ && matchCat && matchTier;
-            row.classList.toggle('hidden', !show);
-            if (show) visible++;
+        document.querySelectorAll('.admin-stock-category-section').forEach(section => {
+            const sectionCat = (section.dataset.parentCat || '').toLowerCase();
+            let sectionVisible = 0;
+
+            section.querySelectorAll('.admin-stock-card').forEach(card => {
+                const matchQ = !q || (card.dataset.search || '').includes(q);
+                const matchCat = !cat || (card.dataset.parentCat || '') === cat;
+                let matchTier = true;
+                if (tier === 'available' || tier === 'single') {
+                    matchTier = (card.dataset.stockTier || '') === tier;
+                } else if (tier === 'rented') {
+                    matchTier = parseInt(card.dataset.rented || '0', 10) > 0;
+                } else if (tier === 'maintenance') {
+                    matchTier = parseInt(card.dataset.maint || '0', 10) > 0;
+                } else if (tier === 'empty') {
+                    matchTier = parseInt(card.dataset.avail || '0', 10) === 0;
+                }
+
+                const show = matchQ && matchCat && matchTier;
+                card.classList.toggle('hidden', !show);
+                if (show) {
+                    sectionVisible++;
+                    totalVisible++;
+                }
+            });
+
+            const showSection = (!cat || sectionCat === cat) && sectionVisible > 0;
+            section.classList.toggle('hidden', !showSection);
+            const badge = section.querySelector('.cat-visible-badge');
+            if (badge) badge.innerText = `${sectionVisible} produk`;
         });
 
         const countEl = document.getElementById('stock-visible-count');
-        if (countEl) countEl.innerText = `${visible} produk`;
+        if (countEl) countEl.innerText = `${totalVisible} produk`;
+
+        const emptyEl = document.getElementById('admin-stock-empty-state');
+        if (emptyEl) emptyEl.classList.toggle('hidden', totalVisible > 0);
     }
 
     function changeQty(delta) {
@@ -1414,6 +1720,8 @@
 
     function setAdjustType(type) {
         currentAdjType = type;
+        const typeInput = document.getElementById('adj-type-input');
+        if (typeInput) typeInput.value = type;
         const btnAdd = document.getElementById('btn-adj-add');
         const btnSub = document.getElementById('btn-adj-sub');
         if (type === 'add') {
@@ -1426,24 +1734,66 @@
         syncAdjustPreview();
     }
 
+    let selectedPrintOrderCode = @js($defaultPrintCode);
+    let selectedPrintDocType = '80';
+
+    function togglePrintOrderPicker() {
+        const picker = document.getElementById('print-order-picker');
+        if (!picker) return;
+        picker.classList.toggle('hidden');
+        if (!picker.classList.contains('hidden')) {
+            document.getElementById('print-order-search')?.focus();
+        }
+    }
+
+    function filterPrintOrderList() {
+        const q = (document.getElementById('print-order-search')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.print-order-option').forEach(opt => {
+            const match = !q || (opt.dataset.search || '').includes(q);
+            opt.classList.toggle('hidden', !match);
+        });
+    }
+
+    function selectPrintOrder(orderCode, customerName, payLabel, dateText) {
+        selectedPrintOrderCode = orderCode;
+        const headerEl = document.getElementById('print-selected-header');
+        const metaEl = document.getElementById('print-selected-meta');
+        const prevCodeEl = document.getElementById('print-preview-order-code');
+        const prevDateEl = document.getElementById('print-preview-order-date');
+        const prevCustEl = document.getElementById('print-preview-customer');
+        const packingBtn = document.getElementById('btn-packing-slip-print');
+
+        if (headerEl) headerEl.textContent = `${orderCode} • ${customerName}`;
+        if (metaEl) metaEl.textContent = `${payLabel} • ${dateText}`;
+        if (prevCodeEl) prevCodeEl.textContent = orderCode;
+        if (prevDateEl) prevDateEl.textContent = dateText;
+        if (prevCustEl) prevCustEl.textContent = customerName;
+        if (packingBtn) packingBtn.href = "{{ route('admin.print.packing_slip') }}?order=" + encodeURIComponent(orderCode);
+
+        updatePrintDoc(selectedPrintDocType);
+        document.getElementById('print-order-picker')?.classList.add('hidden');
+    }
+
     function updatePrintDoc(type) {
+        selectedPrintDocType = type;
         const btn = document.getElementById('btn-main-print');
         const previewTitle = document.getElementById('print-preview-title');
         const previewPaper = document.getElementById('print-receipt-paper');
+        const orderQuery = '?order=' + encodeURIComponent(selectedPrintOrderCode);
 
         if (type === '58') {
             btn.innerText = 'Cetak Struk 58 mm';
-            btn.href = "{{ route('admin.print.receipt_58') }}";
+            btn.href = "{{ route('admin.print.receipt_58') }}" + orderQuery;
             previewTitle.innerText = 'Pratinjau struk 58 mm';
             if (previewPaper) previewPaper.style.maxWidth = '240px';
         } else if (type === '80') {
             btn.innerText = 'Cetak Struk 80 mm';
-            btn.href = "{{ route('admin.print.receipt_80') }}";
+            btn.href = "{{ route('admin.print.receipt_80') }}" + orderQuery;
             previewTitle.innerText = 'Pratinjau struk 80 mm';
             if (previewPaper) previewPaper.style.maxWidth = '340px';
         } else if (type === 'a4') {
             btn.innerText = 'Cetak Packing Slip A4';
-            btn.href = "{{ route('admin.print.packing_slip') }}";
+            btn.href = "{{ route('admin.print.packing_slip') }}" + orderQuery;
             previewTitle.innerText = 'Pratinjau Packing Slip A4';
         }
     }

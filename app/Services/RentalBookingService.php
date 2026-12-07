@@ -13,8 +13,10 @@ use App\Models\RentalOrder;
 use App\Models\RentalUnitAllocation;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class RentalBookingService
 {
@@ -43,242 +45,265 @@ class RentalBookingService
         // 2. Normalisasi & Validasi Jam Operasional (09.00 - 23.00 WIB)
         $normalizedItems = $this->normalizeAndValidateItems($cartItems);
 
-        // 3. Eksekusi Transaksi Database Atomik
-        return DB::transaction(function () use ($customerData, $normalizedItems, $channel, $adminUserId) {
-            $actorId = $adminUserId ?? ($customerData['user_id'] ?? null);
-            if ($actorId) {
-                DB::statement("SELECT set_config('app.current_user_id', ?, true)", [(string) $actorId]);
-            }
+        // 3. Eksekusi Transaksi Database Atomik (dengan penanganan SQLSTATE 23P01 & P0001)
+        try {
+            return DB::transaction(function () use ($customerData, $normalizedItems, $channel, $adminUserId) {
+                $actorId = (int) ($adminUserId ?? ($customerData['user_id'] ?? 0));
+                if ($actorId > 0) {
+                    DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                }
 
-            $orderCode = $this->generateOrderCode();
-            $holdExpiresAt = ($channel === 'online') ? now()->addMinutes(15) : null;
+                $orderCode = $this->generateOrderCode();
+                $holdExpiresAt = ($channel === 'online') ? now()->addMinutes(15) : null;
 
-            // Buat Data Induk (Master Order)
-            $order = RentalOrder::create([
-                'order_code' => $orderCode,
-                'channel' => $channel,
-                'customer_id' => $customerData['user_id'] ?? null,
-                'customer_profile_id' => $customerData['customer_profile_id'] ?? null,
-                'walkin_customer_name' => $customerData['name'] ?? null,
-                'walkin_customer_phone' => $customerData['phone'] ?? null,
-                'walkin_instagram' => $customerData['instagram'] ?? null,
-                'created_by_admin_id' => $adminUserId,
-                'hold_expires_at' => $holdExpiresAt,
-                'payment_status' => 'unpaid',
-                'subtotal' => 0,
-                'total_amount' => 0,
-                'terms_accepted_at' => now(),
-                'notes' => $customerData['notes'] ?? null,
-            ]);
-
-            $orderSubtotal = 0;
-            $subRentalGroups = $this->groupItemsBySchedule($normalizedItems);
-            $subSuffix = 'A';
-
-            foreach ($subRentalGroups as $scheduleKey => $itemsInGroup) {
-                $firstItem = $itemsInGroup[0];
-                $startAt = $firstItem['start_at'];
-                $dueAt = $firstItem['due_at'];
-                $durationType = $firstItem['duration_type'];
-                $rentalDaysCount = $firstItem['rental_days_count'];
-
-                // Buat Sub-Rental (Anak Transaksi per Jadwal Kembali)
-                $subBookingCode = sprintf('%s-%s', $orderCode, $subSuffix++);
-                $subRental = Rental::create([
-                    'rental_order_id' => $order->id,
-                    'sub_booking_code' => $subBookingCode,
-                    'duration_type' => $durationType,
-                    'rental_days_count' => $rentalDaysCount,
-                    'start_at' => $startAt,
-                    'due_at' => $dueAt,
-                    'status' => 'pending_payment',
-                    'late_fee_hourly_rate_pct' => 10.00,
+                // Buat Data Induk (Master Order)
+                $order = RentalOrder::create([
+                    'order_code' => $orderCode,
+                    'channel' => $channel,
+                    'customer_id' => $customerData['user_id'] ?? null,
+                    'customer_profile_id' => $customerData['customer_profile_id'] ?? null,
+                    'walkin_customer_name' => $customerData['name'] ?? null,
+                    'walkin_customer_phone' => $customerData['phone'] ?? null,
+                    'walkin_instagram' => $customerData['instagram'] ?? null,
+                    'created_by_admin_id' => $adminUserId,
+                    'hold_expires_at' => $holdExpiresAt,
+                    'payment_status' => 'unpaid',
                     'subtotal' => 0,
                     'total_amount' => 0,
+                    'terms_accepted_at' => now(),
+                    'notes' => $customerData['notes'] ?? null,
                 ]);
 
-                $subRentalTotal = 0;
-                $totalCrewNeededForSubRental = 0;
-                $crewRoleTitles = [];
-                $crewDailyFees = [];
+                $orderSubtotal = 0;
+                $subRentalGroups = $this->groupItemsBySchedule($normalizedItems);
+                $subSuffix = 'A';
 
-                foreach ($itemsInGroup as $itemData) {
-                    $product = Product::with('packageComponents.componentProduct')->findOrFail($itemData['product_id']);
-                    $rate = ProductRate::where('product_id', $product->id)
-                        ->where('rate_code', $itemData['rate_code'])
-                        ->where('is_active', true)
-                        ->firstOrFail();
+                foreach ($subRentalGroups as $scheduleKey => $itemsInGroup) {
+                    $firstItem = $itemsInGroup[0];
+                    $startAt = $firstItem['start_at'];
+                    $dueAt = $firstItem['due_at'];
+                    $durationType = $firstItem['duration_type'];
+                    $rentalDaysCount = $firstItem['rental_days_count'];
 
-                    $buffer = $itemData['custom_buffer_minutes'] ?? 60;
-
-                    // Hitung tarif sewa + biaya wajib pengawal (jika ada crew_daily_fee > 0)
-                    $multiplier = ($itemData['rate_code'] === '7_days') ? 1 : $rentalDaysCount;
-                    $baseUnitPrice = (float) $rate->price * $multiplier;
-                    $reqCrewPerQty = (int) ($product->required_crew_count ?? 0);
-                    $crewDailyFee = (float) ($product->crew_daily_fee ?? 0);
-
-                    $daysForCrewFee = ($itemData['rate_code'] === '7_days') ? 7 : $rentalDaysCount;
-                    $extraCrewFeePerItem = ($reqCrewPerQty > 0 && $crewDailyFee > 0)
-                        ? ($reqCrewPerQty * $crewDailyFee * $daysForCrewFee)
-                        : 0;
-
-                    $unitPrice = $baseUnitPrice + $extraCrewFeePerItem;
-                    $lineTotal = $unitPrice * $itemData['quantity'];
-
-                    // Ambil unit fisik yang harus dikunci (jika Paket: ambil unit dari seluruh komponennya)
-                    $unitsToAllocate = $this->availabilityService->getUnitsToLockForBooking(
-                        $product,
-                        $startAt,
-                        $dueAt,
-                        $itemData['quantity'],
-                        $buffer
-                    );
-
-                    if ($unitsToAllocate->isEmpty()) {
-                        throw new Exception(sprintf(
-                            "Stok unit fisik untuk '%s' (atau komponen paketnya) tidak mencukupi pada jadwal %s s/d %s.",
-                            $product->name,
-                            $startAt->format('d/m/Y H:i'),
-                            $dueAt->format('d/m/Y H:i')
-                        ));
-                    }
-
-                    // Label snapshot yang informatif
-                    $labelSnapshot = $rate->rate_label;
-                    if ($itemData['rate_code'] === '8_hours' && $multiplier > 1) {
-                        $labelSnapshot .= " ({$multiplier}x 8 Jam)";
-                    } elseif ($itemData['rate_code'] === '1_day' && $multiplier > 1) {
-                        $labelSnapshot .= " ({$multiplier} Hari)";
-                    }
-                    if ($reqCrewPerQty > 0) {
-                        $labelSnapshot .= $crewDailyFee > 0
-                            ? " + Wajib {$reqCrewPerQty} Pengawal"
-                            : " (Include {$reqCrewPerQty} Crew)";
-                    }
-
-                    // Buat snapshot item sewa
-                    $rentalItem = RentalItem::create([
-                        'rental_id' => $subRental->id,
-                        'product_id' => $product->id,
-                        'product_rate_id' => $rate->id,
-                        'rate_label_snapshot' => Str::limit($labelSnapshot, 60, ''),
-                        'unit_price_snapshot' => $unitPrice,
-                        'quantity' => $itemData['quantity'],
-                        'line_total' => $lineTotal,
-                        'created_at' => now(),
+                    // Buat Sub-Rental (Anak Transaksi per Jadwal Kembali)
+                    $subBookingCode = sprintf('%s-%s', $orderCode, $subSuffix++);
+                    $subRental = Rental::create([
+                        'rental_order_id' => $order->id,
+                        'sub_booking_code' => $subBookingCode,
+                        'duration_type' => $durationType,
+                        'rental_days_count' => $rentalDaysCount,
+                        'start_at' => $startAt,
+                        'due_at' => $dueAt,
+                        'status' => 'pending_payment',
+                        'late_fee_hourly_rate_pct' => 10.00,
+                        'subtotal' => 0,
+                        'total_amount' => 0,
                     ]);
 
-                    // Kunci seluruh unit fisik di rental_unit_allocations (dijaga EXCLUDE USING gist)
-                    $effectiveEnd = $dueAt->copy()->addMinutes($buffer);
-                    $startIso = $startAt->toIso8601String();
-                    $endIso = $effectiveEnd->toIso8601String();
+                    $subRentalTotal = 0;
+                    $totalCrewNeededForSubRental = 0;
+                    $crewRoleTitles = [];
+                    $crewDailyFees = [];
 
-                    foreach ($unitsToAllocate as $unit) {
-                        RentalUnitAllocation::create([
-                            'rental_item_id' => $rentalItem->id,
-                            'product_unit_id' => $unit->id,
-                            'custom_buffer_minutes' => $buffer,
-                            'rental_period' => DB::raw("tstzrange('{$startIso}'::timestamptz, '{$endIso}'::timestamptz, '[)')"),
-                            'allocation_status' => 'held',
+                    foreach ($itemsInGroup as $itemData) {
+                        $product = Product::with('packageComponents.componentProduct')->findOrFail($itemData['product_id']);
+                        $rate = ProductRate::where('product_id', $product->id)
+                            ->where('rate_code', $itemData['rate_code'])
+                            ->where('is_active', true)
+                            ->firstOrFail();
+
+                        $buffer = $itemData['custom_buffer_minutes'] ?? 60;
+
+                        // Hitung tarif sewa + biaya wajib pengawal (jika ada crew_daily_fee > 0)
+                        $multiplier = ($itemData['rate_code'] === '7_days') ? 1 : $rentalDaysCount;
+                        $baseUnitPrice = (float) $rate->price * $multiplier;
+                        $reqCrewPerQty = (int) ($product->required_crew_count ?? 0);
+                        $crewDailyFee = (float) ($product->crew_daily_fee ?? 0);
+
+                        $daysForCrewFee = ($itemData['rate_code'] === '7_days') ? 7 : $rentalDaysCount;
+                        $extraCrewFeePerItem = ($reqCrewPerQty > 0 && $crewDailyFee > 0)
+                            ? ($reqCrewPerQty * $crewDailyFee * $daysForCrewFee)
+                            : 0;
+
+                        $unitPrice = $baseUnitPrice + $extraCrewFeePerItem;
+                        $lineTotal = $unitPrice * $itemData['quantity'];
+
+                        // Ambil unit fisik yang harus dikunci (jika Paket: ambil unit dari seluruh komponennya)
+                        $unitsToAllocate = $this->availabilityService->getUnitsToLockForBooking(
+                            $product,
+                            $startAt,
+                            $dueAt,
+                            $itemData['quantity'],
+                            $buffer
+                        );
+
+                        if ($unitsToAllocate->isEmpty()) {
+                            throw new Exception(sprintf(
+                                "Stok unit fisik untuk '%s' (atau komponen paketnya) tidak mencukupi pada jadwal %s s/d %s.",
+                                $product->name,
+                                $startAt->format('d/m/Y H:i'),
+                                $dueAt->format('d/m/Y H:i')
+                            ));
+                        }
+
+                        // Label snapshot yang informatif
+                        $labelSnapshot = $rate->rate_label;
+                        if ($itemData['rate_code'] === '8_hours' && $multiplier > 1) {
+                            $labelSnapshot .= " ({$multiplier}x 8 Jam)";
+                        } elseif ($itemData['rate_code'] === '1_day' && $multiplier > 1) {
+                            $labelSnapshot .= " ({$multiplier} Hari)";
+                        }
+                        if ($reqCrewPerQty > 0) {
+                            $labelSnapshot .= $crewDailyFee > 0
+                                ? " + Wajib {$reqCrewPerQty} Pengawal"
+                                : " (Include {$reqCrewPerQty} Crew)";
+                        }
+
+                        // Buat snapshot item sewa
+                        $rentalItem = RentalItem::create([
+                            'rental_id' => $subRental->id,
+                            'product_id' => $product->id,
+                            'product_rate_id' => $rate->id,
+                            'rate_label_snapshot' => Str::limit($labelSnapshot, 60, ''),
+                            'unit_price_snapshot' => $unitPrice,
+                            'quantity' => $itemData['quantity'],
+                            'line_total' => $lineTotal,
+                            'created_at' => now(),
                         ]);
+
+                        // Kunci seluruh unit fisik di rental_unit_allocations (dijaga EXCLUDE USING gist)
+                        $effectiveEnd = $dueAt->copy()->addMinutes($buffer);
+                        $startIso = $startAt->toIso8601String();
+                        $endIso = $effectiveEnd->toIso8601String();
+
+                        foreach ($unitsToAllocate as $unit) {
+                            RentalUnitAllocation::create([
+                                'rental_item_id' => $rentalItem->id,
+                                'product_unit_id' => $unit->id,
+                                'custom_buffer_minutes' => $buffer,
+                                'rental_period' => DB::raw("tstzrange('{$startIso}'::timestamptz, '{$endIso}'::timestamptz, '[)')"),
+                                'allocation_status' => 'held',
+                            ]);
+                        }
+
+                        // Akumulasi kebutuhan SDM Crew untuk sub-rental ini
+                        if ($reqCrewPerQty > 0) {
+                            $neededCrews = $reqCrewPerQty * $itemData['quantity'];
+                            $totalCrewNeededForSubRental += $neededCrews;
+                            for ($c = 0; $c < $neededCrews; $c++) {
+                                $crewRoleTitles[] = $crewDailyFee > 0
+                                    ? "Pengawal Alat ({$product->name})"
+                                    : "Crew Operator ({$product->name})";
+                                $crewDailyFees[] = [
+                                    'daily' => $crewDailyFee,
+                                    'total' => $crewDailyFee * $daysForCrewFee,
+                                ];
+                            }
+                        }
+
+                        $subRentalTotal += $lineTotal;
                     }
 
-                    // Akumulasi kebutuhan SDM Crew untuk sub-rental ini
-                    if ($reqCrewPerQty > 0) {
-                        $neededCrews = $reqCrewPerQty * $itemData['quantity'];
-                        $totalCrewNeededForSubRental += $neededCrews;
-                        for ($c = 0; $c < $neededCrews; $c++) {
-                            $crewRoleTitles[] = $crewDailyFee > 0
-                                ? "Pengawal Alat ({$product->name})"
-                                : "Crew Operator ({$product->name})";
-                            $crewDailyFees[] = [
-                                'daily' => $crewDailyFee,
-                                'total' => $crewDailyFee * $daysForCrewFee,
-                            ];
+                    // Alokasikan SDM Crew di tabel rental_crew_assignments (Anti-Bentrok GiST)
+                    if ($totalCrewNeededForSubRental > 0) {
+                        $availableCrews = $this->availabilityService->getAvailableCrews($startAt, $dueAt, 60);
+                        if ($availableCrews->count() < $totalCrewNeededForSubRental) {
+                            throw new Exception(sprintf(
+                                'Jumlah SDM Crew/Operator yang tersedia pada jadwal %s s/d %s tidak mencukupi (Dibutuhkan: %d orang, Tersedia: %d orang).',
+                                $startAt->format('d/m/Y H:i'),
+                                $dueAt->format('d/m/Y H:i'),
+                                $totalCrewNeededForSubRental,
+                                $availableCrews->count()
+                            ));
+                        }
+
+                        $effectiveEndIso = $dueAt->copy()->addMinutes(60)->toIso8601String();
+                        $startIso = $startAt->toIso8601String();
+
+                        $ownerId = DB::table('users')->where('role', 'owner')->value('id');
+
+                        foreach ($availableCrews->take($totalCrewNeededForSubRental)->values() as $idx => $crewRow) {
+                            RentalCrewAssignment::create([
+                                'rental_id' => $subRental->id,
+                                'crew_user_id' => $crewRow->crew_id,
+                                'crew_role_title' => Str::limit($crewRoleTitles[$idx] ?? 'Field Crew / Operator', 80, ''),
+                                'job_tier' => 'Operator',
+                                'billing_type' => 'bundled_in_package',
+                                'customer_fee_charged' => $crewDailyFees[$idx]['total'] ?? 0,
+                                'agreed_crew_honorarium' => ($crewDailyFees[$idx]['total'] ?? 0) > 0 ? $crewDailyFees[$idx]['total'] : 350000.00,
+                                'assignment_period' => DB::raw("tstzrange('{$startIso}'::timestamptz, '{$effectiveEndIso}'::timestamptz, '[)')"),
+                                'assignment_status' => 'assigned',
+                                'confirmation_status' => 'pending',
+                                'payout_status' => 'unpaid',
+                                'assigned_by_owner_id' => $ownerId,
+                                'daily_fee_snapshot' => $crewDailyFees[$idx]['daily'] ?? 0,
+                                'total_fee_charged' => $crewDailyFees[$idx]['total'] ?? 0,
+                                'notes' => 'Alokasi paket katalog dari Owner. Menunggu konfirmasi kesiapan tugas dari kru.',
+                            ]);
                         }
                     }
 
-                    $subRentalTotal += $lineTotal;
+                    $subRental->update([
+                        'subtotal' => $subRentalTotal,
+                        'total_amount' => $subRentalTotal,
+                    ]);
+
+                    $orderSubtotal += $subRentalTotal;
                 }
 
-                // Alokasikan SDM Crew di tabel rental_crew_assignments (Anti-Bentrok GiST)
-                if ($totalCrewNeededForSubRental > 0) {
-                    $availableCrews = $this->availabilityService->getAvailableCrews($startAt, $dueAt, 60);
-                    if ($availableCrews->count() < $totalCrewNeededForSubRental) {
-                        throw new Exception(sprintf(
-                            'Jumlah SDM Crew/Operator yang tersedia pada jadwal %s s/d %s tidak mencukupi (Dibutuhkan: %d orang, Tersedia: %d orang).',
-                            $startAt->format('d/m/Y H:i'),
-                            $dueAt->format('d/m/Y H:i'),
-                            $totalCrewNeededForSubRental,
-                            $availableCrews->count()
-                        ));
-                    }
+                // Perbarui total Master Order & Hitung Kewajiban DP 60%
+                $dpRequired = round($orderSubtotal * 0.6, 2);
+                $order->update([
+                    'subtotal' => $orderSubtotal,
+                    'total_amount' => $orderSubtotal,
+                    'dp_amount_required' => $dpRequired,
+                    'balance_due' => $orderSubtotal,
+                ]);
 
-                    $effectiveEndIso = $dueAt->copy()->addMinutes(60)->toIso8601String();
-                    $startIso = $startAt->toIso8601String();
+                // Jika offline kasir dan langsung dibayar (Opsi DP 60% atau Lunas)
+                if ($channel === 'offline' && ! empty($customerData['is_paid_immediately'])) {
+                    $method = $customerData['payment_method'] ?? 'cash';
+                    $payType = $customerData['payment_stage'] ?? 'full_payment';
+                    $payAmount = ($payType === 'down_payment_60') ? $dpRequired : $orderSubtotal;
 
-                    $ownerId = DB::table('users')->where('role', 'owner')->value('id');
-
-                    foreach ($availableCrews->take($totalCrewNeededForSubRental)->values() as $idx => $crewRow) {
-                        RentalCrewAssignment::create([
-                            'rental_id' => $subRental->id,
-                            'crew_user_id' => $crewRow->crew_id,
-                            'crew_role_title' => Str::limit($crewRoleTitles[$idx] ?? 'Field Crew / Operator', 80, ''),
-                            'job_tier' => 'Operator',
-                            'billing_type' => 'bundled_in_package',
-                            'customer_fee_charged' => $crewDailyFees[$idx]['total'] ?? 0,
-                            'agreed_crew_honorarium' => ($crewDailyFees[$idx]['total'] ?? 0) > 0 ? $crewDailyFees[$idx]['total'] : 350000.00,
-                            'assignment_period' => DB::raw("tstzrange('{$startIso}'::timestamptz, '{$effectiveEndIso}'::timestamptz, '[)')"),
-                            'assignment_status' => 'assigned',
-                            'confirmation_status' => 'pending',
-                            'payout_status' => 'unpaid',
-                            'assigned_by_owner_id' => $ownerId,
-                            'daily_fee_snapshot' => $crewDailyFees[$idx]['daily'] ?? 0,
-                            'total_fee_charged' => $crewDailyFees[$idx]['total'] ?? 0,
-                            'notes' => 'Alokasi paket katalog dari Owner. Menunggu konfirmasi kesiapan tugas dari kru.',
-                        ]);
-                    }
+                    Payment::create([
+                        'rental_order_id' => $order->id,
+                        'payment_type' => $payType,
+                        'method' => $method,
+                        'amount' => $payAmount,
+                        'status' => 'verified',
+                        'verified_by_admin_id' => $adminUserId,
+                        'paid_at' => now(),
+                        'notes' => ($payType === 'down_payment_60')
+                            ? 'Pembayaran Booking Fee (DP 60%) langsung di kasir toko.'
+                            : 'Pembayaran lunas langsung di kasir toko.',
+                    ]);
                 }
 
-                $subRental->update([
-                    'subtotal' => $subRentalTotal,
-                    'total_amount' => $subRentalTotal,
-                ]);
+                return $order->load(['rentals.items.allocations.productUnit', 'rentals.crewAssignments.crew', 'payments']);
+            });
+        } catch (QueryException $e) {
+            $sqlState = $e->errorInfo[0] ?? (string) $e->getCode();
 
-                $orderSubtotal += $subRentalTotal;
+            if ($sqlState === '23P01') {
+                $message = str_contains($e->getMessage(), 'no_overlapping_crew_assignments')
+                    ? 'Maaf, jadwal kru/operator yang dipilih baru saja terisi oleh pesanan lain. Silakan pilih waktu sewa lain.'
+                    : 'Maaf, unit fisik pada jadwal yang Anda pilih baru saja dikunci oleh pelanggan lain (bentrok jadwal sewa). Silakan pilih jam atau tanggal lain.';
+
+                throw ValidationException::withMessages(['checkout' => $message]);
             }
 
-            // Perbarui total Master Order & Hitung Kewajiban DP 60%
-            $dpRequired = round($orderSubtotal * 0.6, 2);
-            $order->update([
-                'subtotal' => $orderSubtotal,
-                'total_amount' => $orderSubtotal,
-                'dp_amount_required' => $dpRequired,
-                'balance_due' => $orderSubtotal,
-            ]);
+            if ($sqlState === 'P0001') {
+                $cleanMessage = $e->errorInfo[2] ?? 'Permintaan ditolak oleh aturan integritas sistem.';
+                if (preg_match('/ERROR:\s*(.+?)(?:\n|CONTEXT:|$)/s', $cleanMessage, $matches)) {
+                    $cleanMessage = trim($matches[1]);
+                }
 
-            // Jika offline kasir dan langsung dibayar (Opsi DP 60% atau Lunas)
-            if ($channel === 'offline' && ! empty($customerData['is_paid_immediately'])) {
-                $method = $customerData['payment_method'] ?? 'cash';
-                $payType = $customerData['payment_stage'] ?? 'full_payment';
-                $payAmount = ($payType === 'down_payment_60') ? $dpRequired : $orderSubtotal;
-
-                Payment::create([
-                    'rental_order_id' => $order->id,
-                    'payment_type' => $payType,
-                    'method' => $method,
-                    'amount' => $payAmount,
-                    'status' => 'verified',
-                    'verified_by_admin_id' => $adminUserId,
-                    'paid_at' => now(),
-                    'notes' => ($payType === 'down_payment_60')
-                        ? 'Pembayaran Booking Fee (DP 60%) langsung di kasir toko.'
-                        : 'Pembayaran lunas langsung di kasir toko.',
-                ]);
+                throw ValidationException::withMessages(['checkout' => $cleanMessage]);
             }
 
-            return $order->load(['rentals.items.allocations.productUnit', 'rentals.crewAssignments.crew', 'payments']);
-        });
+            throw $e;
+        }
     }
 
     /**
@@ -298,6 +323,9 @@ class RentalBookingService
             DB::statement('CALL sp_release_expired_online_holds()');
         }
 
+        // Sekaligus lepas stok & hanguskan DP untuk pesanan yang melewati hari pengambilan tanpa diambil (No-Show)
+        DB::statement('CALL sp_release_no_show_bookings()');
+
         return $expiredCount;
     }
 
@@ -306,6 +334,24 @@ class RentalBookingService
      */
     protected function validateCustomerNotBlacklisted(array $customerData): void
     {
+        if (DB::getDriverName() === 'pgsql') {
+            $row = DB::selectOne(
+                'SELECT public.fn_is_customer_blacklisted(?, ?, ?, ?) AS is_blacklisted',
+                [
+                    $customerData['customer_profile_id'] ?? null,
+                    ! empty($customerData['nik']) ? trim($customerData['nik']) : null,
+                    ! empty($customerData['phone']) ? trim($customerData['phone']) : null,
+                    ! empty($customerData['instagram']) ? ltrim(trim($customerData['instagram']), '@') : null,
+                ]
+            );
+
+            if ($row && $row->is_blacklisted) {
+                throw new Exception('Pemesanan Ditolak: Data penyewa terdaftar dalam daftar hitam (Blacklist) aktif REV PICTURE.');
+            }
+
+            return;
+        }
+
         $query = CustomerBlacklist::where('status', 'approved')
             ->whereNull('resolved_at');
 

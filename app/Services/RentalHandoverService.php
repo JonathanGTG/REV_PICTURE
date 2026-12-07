@@ -26,7 +26,10 @@ class RentalHandoverService
         ?string $pickupPhotoPath = null
     ): Rental {
         return DB::transaction(function () use ($rentalId, $actorUserId, $checklistInput, $pickupPhotoPath) {
-            DB::statement("SELECT set_config('app.current_user_id', ?, true)", [(string) $actorUserId]);
+            $actorIdInt = (int) $actorUserId;
+            if ($actorIdInt > 0) {
+                DB::statement("SET LOCAL app.current_user_id = '{$actorIdInt}'");
+            }
 
             $rental = Rental::with([
                 'rentalOrder.collaterals',
@@ -42,7 +45,7 @@ class RentalHandoverService
             }
 
             // 2. Validasi Gerbang S&K Pasal 2.3: Pembayaran Wajib Lunas
-            if ($order->payment_status !== 'paid') {
+            if (! in_array($order->payment_status, ['paid', 'fully_paid'], true)) {
                 throw new Exception('Pengambilan alat ditolak: Tagihan pembayaran belum lunas (Pasal 2.3).');
             }
 
@@ -115,7 +118,10 @@ class RentalHandoverService
         array $checklistReturn = []
     ): array {
         return DB::transaction(function () use ($rentalId, $actorUserId, $checklistReturn) {
-            DB::statement("SELECT set_config('app.current_user_id', ?, true)", [(string) $actorUserId]);
+            $actorIdInt = (int) $actorUserId;
+            if ($actorIdInt > 0) {
+                DB::statement("SET LOCAL app.current_user_id = '{$actorIdInt}'");
+            }
 
             $rental = Rental::with(['rentalOrder.collaterals', 'items.allocations.productUnit', 'crewAssignments'])
                 ->lockForUpdate()
@@ -138,18 +144,24 @@ class RentalHandoverService
             $lateFeeAmount = (float) ($lateFeeResult->late_fee_amount ?? 0);
 
             if ($lateFeeAmount > 0) {
+                $prevLateFee = (float) $rental->late_fee_amount;
+                $lateFeeDelta = $lateFeeAmount - $prevLateFee;
+
                 $rental->update([
                     'late_fee_amount' => $lateFeeAmount,
                     'total_amount' => (float) $rental->subtotal + $lateFeeAmount + (float) $rental->damage_fee_amount,
                 ]);
 
-                // Sinkronkan total_amount pada Master Order
+                // Sinkronkan total_amount & balance_due pada Master Order berdasarkan delta denda (anti double-count)
                 $order = $rental->rentalOrder;
-                $order->update([
-                    'total_amount' => (float) $order->total_amount + $lateFeeAmount,
-                ]);
+                if (abs($lateFeeDelta) > 0.001) {
+                    $order->update([
+                        'total_amount' => max(0, (float) $order->total_amount + $lateFeeDelta),
+                        'balance_due' => max(0, (float) $order->balance_due + $lateFeeDelta),
+                    ]);
+                }
 
-                // Catat pembayaran denda keterlambatan agar otomatis masuk ke Buku Kas via Trigger
+                // Catat pembayaran denda keterlambatan agar otomatis masuk ke Buku Kas & menurunkan balance_due via Trigger
                 Payment::create([
                     'rental_order_id' => $order->id,
                     'rental_id' => $rental->id,

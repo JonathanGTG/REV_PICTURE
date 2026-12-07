@@ -187,7 +187,7 @@
                     <thead>
                         <tr class="bg-neutral-900 text-white text-[10px] uppercase tracking-wider">
                             <th class="py-2.5 px-3.5">No</th>
-                            <th class="py-2.5 px-3.5">Nama Alat &amp; Kode Unit</th>
+                            <th class="py-2.5 px-3.5">Nama Alat</th>
                             <th class="py-2.5 px-3.5">Jadwal Ambil s/d Kembali</th>
                             <th class="py-2.5 px-3.5 text-center">Durasi</th>
                             <th class="py-2.5 px-3.5 text-center">Qty</th>
@@ -203,15 +203,6 @@
                                     <td class="py-3 px-3.5 font-semibold text-neutral-500">{{ $rowNo++ }}</td>
                                     <td class="py-3 px-3.5">
                                         <p class="font-bold text-neutral-900">{{ $item->product->name }}</p>
-                                        @if($item->allocations && $item->allocations->count() > 0)
-                                            <div class="flex flex-wrap gap-1 mt-1">
-                                                @foreach($item->allocations as $alloc)
-                                                    <span class="px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-300 font-mono text-[10px] font-bold text-neutral-800">
-                                                        {{ $alloc->productUnit->unit_code }}
-                                                    </span>
-                                                @endforeach
-                                            </div>
-                                        @endif
                                     </td>
                                     <td class="py-3 px-3.5 text-[11px] text-neutral-700 whitespace-nowrap">
                                         <div><span class="text-neutral-400">Ambil:</span> <strong>{{ $sub->start_at->format('d M Y, H:i') }}</strong></div>

@@ -9,14 +9,20 @@
             <p class="text-xs text-revSubtext mt-0.5">Periksa kembali daftar perlengkapan dan jadwal sewa sebelum checkout.</p>
         </div>
         @if(!empty($cart))
-            <form action="{{ route('cart.clear') }}" method="POST">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="text-xs font-bold text-revRed hover:text-revRedHover hover:underline flex items-center gap-1.5 transition">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                    Kosongkan Keranjang
-                </button>
-            </form>
+            <div class="flex items-center gap-3 flex-wrap">
+                <a href="{{ route('catalog.index') }}#katalog" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-neutral-300 hover:border-revRed hover:text-revRed bg-white text-neutral-800 text-xs font-bold transition shadow-2xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                    <span>Tambah Barang Lain</span>
+                </a>
+                <form action="{{ route('cart.clear') }}" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="text-xs font-bold text-revRed hover:text-revRedHover hover:underline flex items-center gap-1.5 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        Kosongkan Keranjang
+                    </button>
+                </form>
+            </div>
         @endif
     </div>
 

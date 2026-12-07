@@ -7,6 +7,7 @@ use App\Models\DamageClaim;
 use App\Models\DamageClaimItem;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\Receipt;
 use App\Models\RentalCollateral;
 use App\Models\RentalOrder;
@@ -20,27 +21,20 @@ class AdminDashboardController extends Controller
 {
     public function index(Request $request)
     {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak: Hanya Admin / Kasir atau Owner yang berhak mengakses Admin Panel.');
+        }
+
+        // Otomatis bebaskan hold kadaluarsa & booking no-show yang hari pengambilannya sudah lewat
+        DB::statement('CALL sp_release_expired_online_holds()');
+        DB::statement('CALL sp_release_no_show_bookings()');
+
         // 1. Data Operasional Harian Kasir dari SQL View
         $dailySchedule = DB::table('v_daily_operational_schedule')
             ->orderBy('scheduled_time')
             ->get();
 
-        // 2. Monitoring Sewa Aktif & Peringatan Jatuh Tempo dari SQL View
-        $activeRentals = DB::table('v_active_rentals_monitoring')
-            ->orderBy('due_at')
-            ->get();
-
-        // 3. Rekap Denda Keterlambatan Real-Time dari SQL View
-        $overdueRentals = DB::table('v_overdue_rentals_penalty')
-            ->orderByDesc('total_hours_late')
-            ->get();
-
-        // 4. Status Dokumen Jaminan Fisik di Brankas Toko dari SQL View
-        $vaultCollaterals = DB::table('v_collateral_vault_status')
-            ->orderByDesc('received_at')
-            ->get();
-
-        // 5. Paket Bundling & Ketersediaan Stok dari SQL Views
+        // 2. Paket Bundling & Ketersediaan Stok dari SQL Views
         $packageDetails = DB::table('v_package_details_pricing')
             ->orderBy('package_name')
             ->get();
@@ -49,12 +43,7 @@ class AdminDashboardController extends Controller
             ->get()
             ->keyBy('package_id');
 
-        // 6. Agenda Sewa Mendatang dari SQL View v_upcoming_rentals_schedule
-        $upcomingSchedule = DB::table('v_upcoming_rentals_schedule')
-            ->orderBy('scheduled_pickup_at')
-            ->get();
-
-        // 7. Data Stok Produk untuk Layar Admin Stok Produk (Figma Frame 117:30)
+        // 3. Data Stok Produk untuk Layar Admin Stok Produk (Figma Frame 117:30)
         $stockProducts = Product::with(['category.parent', 'rates', 'units'])
             ->where('is_package', false)
             ->orderBy('category_id')
@@ -224,12 +213,27 @@ class AdminDashboardController extends Controller
             ->orderByDesc('pu.updated_at')
             ->get();
 
+        // 15. Data Pelanggan & Daftar Usulan Blacklist (Tab Usulan Blacklist)
+        $customerProfilesList = DB::table('customer_profiles')
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'nik', 'phone_whatsapp', 'instagram_handle', 'is_blacklisted']);
+
+        $blacklistProposals = DB::table('customer_blacklists as cb')
+            ->leftJoin('customer_profiles as cp', 'cp.id', '=', 'cb.customer_profile_id')
+            ->leftJoin('users as proposer', 'proposer.id', '=', 'cb.proposed_by_user_id')
+            ->leftJoin('users as approver', 'approver.id', '=', 'cb.approved_by_owner_id')
+            ->select(
+                'cb.*',
+                'cp.full_name as customer_name',
+                'proposer.name as proposer_name',
+                'approver.name as approver_name'
+            )
+            ->orderByDesc('cb.created_at')
+            ->limit(30)
+            ->get();
+
         return view('admin.dashboard', compact(
             'dailySchedule',
-            'upcomingSchedule',
-            'activeRentals',
-            'overdueRentals',
-            'vaultCollaterals',
             'packageDetails',
             'packageStocks',
             'stockProducts',
@@ -243,12 +247,18 @@ class AdminDashboardController extends Controller
             'completedReturns',
             'activityLogs',
             'inventoryLogs',
-            'damagedOrMaintUnits'
+            'damagedOrMaintUnits',
+            'customerProfilesList',
+            'blacklistProposals'
         ));
     }
 
     public function storePackage(Request $request)
     {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak.');
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150|unique:products,name',
             'category_id' => 'required|exists:categories,id',
@@ -334,7 +344,7 @@ class AdminDashboardController extends Controller
                 ->with('success', "Pesanan {$order->order_code} sudah berstatus LUNAS 100%. Silakan cetak invoice.");
         }
 
-        $isB2BVerified = $order->customerProfile && $order->customerProfile->isB2B() && $order->customerProfile->is_corporate_verified;
+        $isB2BOrder = $order->customerProfile && $order->customerProfile->isB2B();
 
         $rules = [
             'method' => ['required', 'string', 'in:cash,qris,transfer'],
@@ -344,7 +354,7 @@ class AdminDashboardController extends Controller
             'collateral_notes' => ['nullable', 'string', 'max:255'],
         ];
 
-        if (! $isB2BVerified) {
+        if (! $isB2BOrder) {
             $rules['collaterals'] = ['required', 'array', 'min:4'];
             $rules['collaterals.*'] = ['string', 'in:ktp,sim,kk,bpkb,ijazah,paspor,stnk,npwp'];
         } else {
@@ -374,9 +384,17 @@ class AdminDashboardController extends Controller
         $selectedDocs = array_values(array_unique($validated['collaterals'] ?? []));
 
         try {
-            DB::transaction(function () use ($order, $validated, $amountToSettle, $paymentType, $methodLabel, $selectedDocs) {
+            DB::transaction(function () use ($order, $validated, $amountToSettle, $paymentType, $methodLabel, $selectedDocs, $isB2BOrder) {
                 $actorId = Auth::id();
                 DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+
+                // Jika pesanan B2B dan Admin telah menceklis verifikasi PO resmi, sahkan status verifikasi B2B
+                if ($isB2BOrder && $order->customerProfile && ! $order->customerProfile->is_corporate_verified) {
+                    $order->customerProfile->update([
+                        'is_corporate_verified' => true,
+                        'corporate_verified_by_user_id' => $actorId,
+                    ]);
+                }
 
                 // 1. Simpan seluruh dokumen jaminan fisik yang diceklis Admin ke tabel rental_collaterals
                 $holderName = strtoupper($order->customerProfile->full_name ?? $order->walkin_customer_name ?? 'PENYEWA');
@@ -487,7 +505,12 @@ class AdminDashboardController extends Controller
             abort(403, 'Akses Ditolak: Hanya Admin / Kasir atau Owner yang berhak memproses serah terima unit.');
         }
 
-        $order = RentalOrder::with(['customerProfile', 'rentals.items.allocations', 'collaterals'])
+        $order = RentalOrder::with([
+            'customerProfile',
+            'rentals.items.product.inclusions',
+            'rentals.items.allocations.productUnit.product.inclusions',
+            'collaterals',
+        ])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -536,9 +559,46 @@ class AdminDashboardController extends Controller
                     }
                 }
 
-                // 3. Aktifkan status sewa & unit fisik menjadi sedang disewa (picked_up / active_rented)
+                // 3. Catat Checklist Serah Terima Fase Pickup dari product_inclusions, lalu aktifkan sewa
                 foreach ($order->rentals as $sub) {
                     if ($sub->status === 'confirmed') {
+                        $subAllocations = collect();
+                        foreach ($sub->items as $ri) {
+                            foreach ($ri->allocations as $alloc) {
+                                if (in_array($alloc->allocation_status, ['held', 'confirmed'], true)) {
+                                    $alloc->setRelation('rentalItem', $ri);
+                                    $subAllocations->push($alloc);
+                                }
+                            }
+                        }
+
+                        if ($subAllocations->isNotEmpty()) {
+                            $pickupRows = $this->buildReturnChecklistItems($subAllocations);
+                            $existingPickupAllocIds = UnitHandoverChecklist::whereIn('rental_unit_allocation_id', $subAllocations->pluck('id'))
+                                ->where('phase', 'pickup')
+                                ->pluck('rental_unit_allocation_id')
+                                ->unique()
+                                ->all();
+
+                            foreach ($pickupRows as $row) {
+                                if (in_array($row['alloc_id'], $existingPickupAllocIds, true)) {
+                                    continue;
+                                }
+
+                                UnitHandoverChecklist::create([
+                                    'rental_unit_allocation_id' => $row['alloc_id'],
+                                    'phase' => 'pickup',
+                                    'inclusion_name' => $row['label'].' ['.$row['unit_code'].']',
+                                    'expected_qty' => $row['qty'],
+                                    'actual_qty' => $row['qty'],
+                                    'is_ok' => true,
+                                    'condition_note' => 'Lengkap & berfungsi normal saat serah terima (QC Pickup).',
+                                    'checked_by_admin_id' => $actorId,
+                                    'checked_at' => now(),
+                                ]);
+                            }
+                        }
+
                         $sub->update([
                             'status' => 'active_rented',
                             'packing_slip_signed' => true,
@@ -622,7 +682,7 @@ class AdminDashboardController extends Controller
                             'key' => "alloc_{$alloc->id}_inc_{$inc->id}",
                             'alloc_id' => (int) $alloc->id,
                             'is_main' => false,
-                            'label' => ($inc->quantity > 1 ? "{$inc->quantity}x " : '') . $inc->item_name,
+                            'label' => ($inc->quantity > 1 ? "{$inc->quantity}x " : '').$inc->item_name,
                             'role_label' => 'Kelengkapan',
                             'unit_code' => $unitCode,
                             'qty' => (int) $inc->quantity,
@@ -633,6 +693,47 @@ class AdminDashboardController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * Tandai pesanan sebagai No-Show (Pelanggan tidak datang di hari pengambilan):
+     * DP yang sudah masuk dinyatakan hangus (forfeited) dan seluruh stok unit + kru dilepaskan.
+     */
+    public function markNoShow(Request $request, string $orderCode)
+    {
+        if (! in_array(Auth::user()->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak: Hanya Admin / Kasir atau Owner yang dapat menandai No-Show.');
+        }
+
+        $order = RentalOrder::with(['rentals'])
+            ->where('order_code', $orderCode)
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+        if ($reason === '') {
+            $reason = 'Pelanggan tidak datang mengambil barang pada hari yang dipesan (No-Show). DP hangus dan stok barang dilepaskan.';
+        }
+
+        try {
+            DB::transaction(function () use ($order, $reason) {
+                $actorId = Auth::id();
+                DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                DB::statement('CALL sp_mark_rental_no_show(?, ?, ?)', [
+                    $order->id,
+                    $actorId,
+                    $reason,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            return back()->withErrors(['no_show' => $e->getMessage()]);
+        }
+
+        return redirect()->route('orders.show', $order->order_code)
+            ->with('success', "Pesanan {$order->order_code} berhasil ditandai sebagai No-Show. DP telah dinyatakan hangus dan seluruh stok barang dilepaskan kembali ke katalog.");
     }
 
     /**
@@ -844,7 +945,7 @@ class AdminDashboardController extends Controller
                         UnitHandoverChecklist::create([
                             'rental_unit_allocation_id' => $alloc->id,
                             'phase' => 'return',
-                            'inclusion_name' => $row['label'] . ' [' . $row['unit_code'] . ']',
+                            'inclusion_name' => $row['label'].' ['.$row['unit_code'].']',
                             'expected_qty' => $row['qty'],
                             'actual_qty' => $actualQty,
                             'is_ok' => $cond === 'good',
@@ -859,7 +960,7 @@ class AdminDashboardController extends Controller
                         } elseif (! $row['is_main'] && $cond === 'damaged' && ! empty($validated['item_disable_stock'][$key])) {
                             // Jika kelengkapan rusak/hilang sehingga satu set unit tidak bisa dipakai, tarik unit dari stok katalog
                             $mainUnitDamaged = true;
-                            $mainUnitNote = $mainUnitNote ?: ("Tidak siap pakai karena {$row['label']}: " . ($note ?: 'rusak/hilang'));
+                            $mainUnitNote = $mainUnitNote ?: ("Tidak siap pakai karena {$row['label']}: ".($note ?: 'rusak/hilang'));
                         }
 
                         if ($cond === 'damaged') {
@@ -892,10 +993,10 @@ class AdminDashboardController extends Controller
                         $damageBySubRental[$subId] = ($damageBySubRental[$subId] ?? 0.0) + $allocDamageFeeSum;
 
                         $combinedNotes = collect($damagedItemsForAlloc)
-                            ->map(fn ($d) => "{$d['label']}: {$d['note']}" . ($d['fee'] > 0 ? ' (Rp ' . number_format($d['fee'], 0, ',', '.') . ')' : ''))
+                            ->map(fn ($d) => "{$d['label']}: {$d['note']}".($d['fee'] > 0 ? ' (Rp '.number_format($d['fee'], 0, ',', '.').')' : ''))
                             ->implode('; ');
 
-                        $claimCode = 'CLM-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
+                        $claimCode = 'CLM-'.now()->format('Ymd').'-'.strtoupper(Str::random(4));
                         $initialClaimStatus = ($allocDamageFeeSum <= 0) ? 'settled' : 'awaiting_payment';
 
                         $claim = DamageClaim::create([
@@ -944,9 +1045,12 @@ class AdminDashboardController extends Controller
                 }
 
                 // 2. Tandai seluruh sub-rental selesai (completed) + catat denda keterlambatan
+                $totalLateFeeDelta = 0.0;
                 foreach ($activeSubRentals as $idx => $sub) {
                     $subLateFee = ($idx === 0) ? $lateFeeAmount : 0.0;
                     $subDamageFee = $damageBySubRental[$sub->id] ?? 0.0;
+                    $prevLateFee = (float) $sub->late_fee_amount;
+                    $totalLateFeeDelta += ($subLateFee - $prevLateFee);
                     $extraNote = trim($validated['late_fee_notes'] ?? '');
 
                     $sub->update([
@@ -954,11 +1058,31 @@ class AdminDashboardController extends Controller
                         'returned_at' => now(),
                         'late_fee_amount' => $subLateFee,
                         'damage_fee_amount' => $subDamageFee,
-                        'notes' => $extraNote ? trim(($sub->notes ? $sub->notes . ' | ' : '') . $extraNote) : $sub->notes,
+                        'total_amount' => (float) $sub->subtotal + $subLateFee + $subDamageFee,
+                        'notes' => $extraNote ? trim(($sub->notes ? $sub->notes.' | ' : '').$extraNote) : $sub->notes,
+                    ]);
+
+                    // Tandai penugasan kru pada sub-rental ini selesai & siap dicairkan honornya oleh Owner
+                    DB::table('rental_crew_assignments')
+                        ->where('rental_id', $sub->id)
+                        ->whereIn('assignment_status', ['assigned', 'on_duty'])
+                        ->update([
+                            'assignment_status' => 'completed',
+                            'payout_status' => DB::raw("CASE WHEN payout_status = 'unpaid' THEN 'ready_to_pay' ELSE payout_status END"),
+                            'updated_at' => now(),
+                        ]);
+                }
+
+                // Sinkronkan total_amount & balance_due Master Order terhadap selisih denda keterlambatan
+                if (abs($totalLateFeeDelta) > 0.001) {
+                    $order->refresh();
+                    $order->update([
+                        'total_amount' => max(0, (float) $order->total_amount + $totalLateFeeDelta),
+                        'balance_due' => max(0, (float) $order->balance_due + $totalLateFeeDelta),
                     ]);
                 }
 
-                // 3. Jika ada denda keterlambatan > 0, catat ke tabel payments agar masuk Buku Kas
+                // 3. Jika ada denda keterlambatan > 0, catat ke tabel payments agar masuk Buku Kas & menurunkan balance_due via trigger
                 if ($lateFeeAmount > 0) {
                     $firstSub = $activeSubRentals->first();
                     Payment::create([
@@ -1011,7 +1135,7 @@ class AdminDashboardController extends Controller
             abort(403, 'Akses Ditolak.');
         }
 
-        $unit = \App\Models\ProductUnit::with('product')->findOrFail($unitId);
+        $unit = ProductUnit::with('product')->findOrFail($unitId);
 
         DB::transaction(function () use ($unit) {
             $actorId = Auth::id();
@@ -1025,6 +1149,173 @@ class AdminDashboardController extends Controller
 
         return redirect()->route('admin.dashboard', ['tab' => 'stock'])
             ->with('success', "Unit {$unit->unit_code} ({$unit->product->name}) telah dipulihkan ke kondisi READY dan stok otomatis bertambah kembali di Katalog!");
+    }
+
+    /**
+     * Ajukan Usulan Blacklist Pelanggan oleh Admin (Menunggu Persetujuan Owner)
+     */
+    public function proposeBlacklist(Request $request)
+    {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak.');
+        }
+
+        $validated = $request->validate([
+            'customer_profile_id' => ['nullable', 'integer', 'exists:customer_profiles,id'],
+            'order_code_ref' => ['nullable', 'string', 'max:50'],
+            'identifier_nik' => ['nullable', 'string', 'max:40'],
+            'identifier_phone' => ['nullable', 'string', 'max:30'],
+            'identifier_instagram' => ['nullable', 'string', 'max:100'],
+            'reason_category' => ['required', 'string', 'in:general_attitude,technical_return,non_technical_late,uncooperative_dispute,external_vendor'],
+            'description' => ['required', 'string', 'min:10', 'max:1000'],
+            'confirm_accurate' => ['accepted'],
+        ], [
+            'reason_category.required' => 'Pilih kategori alasan pengajuan blacklist.',
+            'description.required' => 'Kronologi kejadian wajib diisi.',
+            'description.min' => 'Kronologi kejadian minimal 10 karakter.',
+            'confirm_accurate.accepted' => 'Centang pernyataan kebenaran kronologi terlebih dahulu.',
+        ]);
+
+        $profile = ! empty($validated['customer_profile_id'])
+            ? DB::table('customer_profiles')->where('id', $validated['customer_profile_id'])->first()
+            : null;
+
+        $nik = $profile->nik ?? ($validated['identifier_nik'] ?? null);
+        $phone = $profile->phone_whatsapp ?? ($validated['identifier_phone'] ?? null);
+        $ig = $profile->instagram_handle ?? ($validated['identifier_instagram'] ?? null);
+
+        if (! $profile && empty($nik) && empty($phone)) {
+            return back()->withInput()->withErrors([
+                'customer_profile_id' => 'Pilih pelanggan terdaftar atau isi minimal NIK / No. WhatsApp pelaku.',
+            ]);
+        }
+
+        $desc = trim($validated['description']);
+        if (! empty($validated['order_code_ref'])) {
+            $desc = '[Ref Order: '.strtoupper(trim($validated['order_code_ref'])).'] '.$desc;
+        }
+
+        DB::transaction(function () use ($profile, $nik, $phone, $ig, $validated, $desc) {
+            $actorId = Auth::id();
+            DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+
+            DB::table('customer_blacklists')->insert([
+                'customer_profile_id' => $profile?->id,
+                'identifier_nik' => $nik,
+                'identifier_phone' => $phone,
+                'identifier_instagram' => $ig,
+                'reason_category' => $validated['reason_category'],
+                'description' => $desc,
+                'status' => 'pending_owner_approval',
+                'proposed_by_user_id' => $actorId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $targetLabel = $profile->full_name ?? ($nik ?: $phone);
+
+        return redirect()->route('admin.dashboard', ['tab' => 'blacklist_proposal'])
+            ->with('success', "Usulan blacklist untuk {$targetLabel} berhasil diajukan (Pending) dan kini menunggu keputusan Owner.");
+    }
+
+    /**
+     * Penyesuaian Stok Fisik Manual (Tambah Unit Baru / Nonaktifkan Unit Available) pada Tabel product_units
+     */
+    public function adjustStock(Request $request)
+    {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak.');
+        }
+
+        $validated = $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'adjust_type' => ['required', 'string', 'in:add,sub'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], [
+            'product_id.required' => 'Pilih produk yang akan disesuaikan stoknya.',
+            'quantity.min' => 'Jumlah unit minimal 1.',
+            'reason.required' => 'Alasan penyesuaian stok wajib diisi.',
+        ]);
+
+        $product = Product::with('units')->findOrFail($validated['product_id']);
+        $qty = (int) $validated['quantity'];
+        $reason = trim($validated['reason']);
+
+        try {
+            DB::transaction(function () use ($product, $validated, $qty, $reason) {
+                $actorId = Auth::id();
+                DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+
+                if ($validated['adjust_type'] === 'add') {
+                    // Tentukan prefix kode unit dari unit eksisting, atau buat dari slug
+                    $existingCodes = $product->units->pluck('unit_code')->all();
+                    $prefix = 'UNIT-'.strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $product->slug), 0, 8));
+                    $maxNum = 0;
+
+                    foreach ($existingCodes as $code) {
+                        if (preg_match('/^(.*)-(\d+)$/', $code, $m)) {
+                            $prefix = $m[1];
+                            $maxNum = max($maxNum, (int) $m[2]);
+                        }
+                    }
+
+                    for ($i = 1; $i <= $qty; $i++) {
+                        $nextNum = $maxNum + $i;
+                        $unitCode = sprintf('%s-%02d', $prefix, $nextNum);
+                        while (DB::table('product_units')->where('product_id', $product->id)->where('unit_code', $unitCode)->exists()) {
+                            $nextNum++;
+                            $unitCode = sprintf('%s-%02d', $prefix, $nextNum);
+                        }
+
+                        ProductUnit::create([
+                            'product_id' => $product->id,
+                            'unit_code' => $unitCode,
+                            'serial_number' => 'SN-'.strtoupper(Str::random(4)).'-'.now()->format('ymd').sprintf('%02d', $nextNum),
+                            'condition_status' => 'available',
+                            'default_buffer_minutes' => 60,
+                            'acquired_at' => now()->toDateString(),
+                            'notes' => "Penambahan stok manual Admin: {$reason}",
+                        ]);
+                    }
+                } else {
+                    // Kurangi stok: pilih unit berstatus available yang TIDAK sedang di-hold / confirmed / picked_up
+                    $removableUnits = ProductUnit::where('product_id', $product->id)
+                        ->where('condition_status', 'available')
+                        ->whereNotExists(function ($q) {
+                            $q->select(DB::raw(1))
+                                ->from('rental_unit_allocations as rua')
+                                ->whereColumn('rua.product_unit_id', 'product_units.id')
+                                ->whereIn('rua.allocation_status', ['held', 'confirmed', 'picked_up']);
+                        })
+                        ->orderByDesc('id')
+                        ->limit($qty)
+                        ->get();
+
+                    if ($removableUnits->count() < $qty) {
+                        throw new \RuntimeException(
+                            "Tidak dapat mengurangi {$qty} unit untuk {$product->name}: hanya ada {$removableUnits->count()} unit bebas yang tidak sedang dipinjam/dipesan."
+                        );
+                    }
+
+                    foreach ($removableUnits as $u) {
+                        $u->update([
+                            'condition_status' => 'retired',
+                            'notes' => "Pengurangan stok manual Admin (Retired): {$reason}",
+                        ]);
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.dashboard', ['tab' => 'stock'])
+                ->withErrors(['stock_adjust' => $e->getMessage()]);
+        }
+
+        $verb = $validated['adjust_type'] === 'add' ? "ditambah +{$qty} unit baru" : "dikurangi -{$qty} unit (status retired)";
+
+        return redirect()->route('admin.dashboard', ['tab' => 'stock'])
+            ->with('success', "Stok {$product->name} berhasil {$verb} dan langsung sinkron ke Katalog!");
     }
 
     /**

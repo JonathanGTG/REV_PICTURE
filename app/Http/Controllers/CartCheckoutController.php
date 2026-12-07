@@ -7,15 +7,16 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductRate;
 use App\Models\RentalOrder;
-use App\Models\RentalUnitAllocation;
 use App\Services\RentalAvailabilityService;
 use App\Services\RentalBookingService;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CartCheckoutController extends Controller
 {
@@ -24,8 +25,20 @@ class CartCheckoutController extends Controller
         protected RentalBookingService $bookingService
     ) {}
 
+    /**
+     * Pastikan akun internal (Admin, Crew, Owner) tidak dapat mengakses keranjang atau melakukan pemesanan.
+     */
+    protected function ensureCanOrder(): void
+    {
+        if (Auth::check() && ! Auth::user()->isCustomer()) {
+            abort(403, 'Akses Ditolak: Akun internal (Admin, Crew, atau Owner) hanya dapat meninjau katalog dan tidak diperbolehkan melakukan pemesanan sewa.');
+        }
+    }
+
     public function index(Request $request)
     {
+        $this->ensureCanOrder();
+
         $cart = $request->session()->get('rental_cart', []);
 
         // Kelompokkan untuk preview Order Splitting di halaman keranjang
@@ -58,6 +71,8 @@ class CartCheckoutController extends Controller
 
     public function add(Request $request)
     {
+        $this->ensureCanOrder();
+
         // Normalisasi input fallback
         if (! $request->filled('start_time')) {
             $request->merge(['start_time' => '10:00']);
@@ -182,6 +197,8 @@ class CartCheckoutController extends Controller
 
     public function remove(Request $request, string $rowId)
     {
+        $this->ensureCanOrder();
+
         $cart = $request->session()->get('rental_cart', []);
         unset($cart[$rowId]);
         $request->session()->put('rental_cart', $cart);
@@ -192,6 +209,8 @@ class CartCheckoutController extends Controller
 
     public function clear(Request $request)
     {
+        $this->ensureCanOrder();
+
         $request->session()->forget('rental_cart');
 
         return redirect()->route('cart.index')
@@ -200,6 +219,8 @@ class CartCheckoutController extends Controller
 
     public function checkout(Request $request)
     {
+        $this->ensureCanOrder();
+
         $user = Auth::user();
         if (! $user) {
             return redirect()->route('login')
@@ -247,59 +268,82 @@ class CartCheckoutController extends Controller
                 $pickupMethod = 'pickup';
             }
 
-            $profile = CustomerProfile::updateOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'customer_type' => $customerType,
-                    'full_name' => $validated['full_name'],
-                    'nik' => $validated['nik'],
-                    'phone_whatsapp' => $validated['phone_whatsapp'],
-                    'instagram_handle' => $validated['instagram_handle'],
-                    'address' => $validated['address'],
-                    'company_name' => $isB2B ? ($validated['company_name'] ?? null) : null,
-                    'company_npwp' => $isB2B ? ($validated['company_npwp'] ?? null) : null,
-                    'pic_position' => $isB2B ? ($validated['pic_position'] ?? null) : null,
-                    'corporate_po_number' => $isB2B ? ($validated['corporate_po_number'] ?? null) : null,
-                    'is_corporate_verified' => $isB2B ? true : false, // Di-auto approve jika format PO valid saat checkout
-                    'terms_accepted_at' => now(),
-                    'terms_version' => '1.0',
-                ]
-            );
-
-            $cartPayload = [];
-            foreach ($cart as $item) {
-                $cartPayload[] = [
-                    'product_id' => $item['product_id'],
-                    'rate_code' => $item['rate_code'],
-                    'start_at' => Carbon::parse($item['start_at_iso'], 'Asia/Jakarta'),
-                    'rental_days_count' => $item['rental_days_count'],
-                    'quantity' => $item['quantity'],
-                ];
-            }
-
             $pickupTag = $pickupMethod === 'delivery'
                 ? '[Pengambilan: Diantar ke Lokasi (Korporat/Perusahaan)]'
                 : '[Pengambilan: Ambil di Tempat (Store)]';
             $combinedNotes = trim($pickupTag.' '.($validated['notes'] ?? ''));
 
-            $order = $this->bookingService->createBooking(
-                [
-                    'user_id' => $user->id,
-                    'customer_profile_id' => $profile->id,
-                    'name' => $validated['full_name'],
-                    'phone' => $validated['phone_whatsapp'],
-                    'instagram' => $validated['instagram_handle'],
-                    'nik' => $validated['nik'],
-                    'notes' => $combinedNotes,
-                ],
-                $cartPayload,
-                'online'
-            );
+            $order = DB::transaction(function () use ($user, $customerType, $isB2B, $validated, $cart, $combinedNotes) {
+                $actorId = (int) $user->id;
+                if ($actorId > 0) {
+                    DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                }
+
+                $existingProfile = CustomerProfile::where('user_id', $user->id)->first();
+                $keepCorpVerified = $isB2B && ($existingProfile?->is_corporate_verified ?? false);
+
+                $profile = CustomerProfile::updateOrCreate(
+                    ['user_id' => $user->id],
+                    [
+                        'customer_type' => $customerType,
+                        'full_name' => $validated['full_name'],
+                        'nik' => $validated['nik'],
+                        'phone_whatsapp' => $validated['phone_whatsapp'],
+                        'instagram_handle' => $validated['instagram_handle'],
+                        'address' => $validated['address'],
+                        'company_name' => $isB2B ? ($validated['company_name'] ?? null) : null,
+                        'company_npwp' => $isB2B ? ($validated['company_npwp'] ?? null) : null,
+                        'pic_position' => $isB2B ? ($validated['pic_position'] ?? null) : null,
+                        'corporate_po_number' => $isB2B ? ($validated['corporate_po_number'] ?? null) : null,
+                        'is_corporate_verified' => $keepCorpVerified, // Wajib diverifikasi Admin/Owner, tidak auto-approve sendiri
+                        'terms_accepted_at' => now(),
+                        'terms_version' => '1.0',
+                    ]
+                );
+
+                $cartPayload = [];
+                foreach ($cart as $item) {
+                    $cartPayload[] = [
+                        'product_id' => $item['product_id'],
+                        'rate_code' => $item['rate_code'],
+                        'start_at' => Carbon::parse($item['start_at_iso'], 'Asia/Jakarta'),
+                        'rental_days_count' => $item['rental_days_count'],
+                        'quantity' => $item['quantity'],
+                    ];
+                }
+
+                return $this->bookingService->createBooking(
+                    [
+                        'user_id' => $user->id,
+                        'customer_profile_id' => $profile->id,
+                        'name' => $validated['full_name'],
+                        'phone' => $validated['phone_whatsapp'],
+                        'instagram' => $validated['instagram_handle'],
+                        'nik' => $validated['nik'],
+                        'notes' => $combinedNotes,
+                    ],
+                    $cartPayload,
+                    'online'
+                );
+            });
 
             $request->session()->forget('rental_cart');
 
             return redirect()->route('orders.show', $order->order_code)
                 ->with('success', 'Pesanan berhasil dibuat! Unit fisik telah dikunci sementara selama 15 menit. Silakan selesaikan pembayaran.');
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (QueryException $e) {
+            $sqlState = $e->errorInfo[0] ?? (string) $e->getCode();
+            if ($sqlState === '23P01') {
+                return back()->withInput()->withErrors([
+                    'checkout' => 'Maaf, unit fisik pada jadwal yang Anda pilih baru saja dikunci oleh pelanggan lain (bentrok jadwal sewa). Silakan pilih jam atau tanggal lain.',
+                ]);
+            }
+
+            return back()->withInput()->withErrors([
+                'checkout' => 'Terjadi kendala saat memproses pesanan. Silakan periksa kembali jadwal sewa Anda.',
+            ]);
         } catch (Exception $e) {
             return back()->withInput()->withErrors(['checkout' => $e->getMessage()]);
         }
@@ -308,8 +352,9 @@ class CartCheckoutController extends Controller
     public function myOrders()
     {
         DB::statement('CALL sp_release_expired_online_holds()');
+        DB::statement('CALL sp_release_no_show_bookings()');
 
-        $orders = RentalOrder::with(['rentals.items.product', 'payments'])
+        $orders = RentalOrder::with(['rentals.items.product', 'rentals.damageClaims', 'payments'])
             ->where('customer_id', Auth::id())
             ->orderByDesc('created_at')
             ->get();
@@ -327,36 +372,143 @@ class CartCheckoutController extends Controller
     public function showOrder(string $orderCode)
     {
         DB::statement('CALL sp_release_expired_online_holds()');
+        DB::statement('CALL sp_release_no_show_bookings()');
 
-        $order = RentalOrder::with([
+        $isStaff = in_array(Auth::user()?->role, ['admin', 'owner'], true);
+
+        $relations = [
             'customerProfile',
             'rentals.items.product.inclusions',
             'rentals.items.allocations.productUnit',
-            'rentals.crewAssignments.crew',
-            'payments.verifiedBy',
-            'collaterals',
+            'rentals.crewAssignments',
+            'rentals.damageClaims.items',
+            'rentals.damageClaims.allocation.productUnit.product',
+            'payments',
             'receipts',
-        ])->where('order_code', $orderCode)->firstOrFail();
+            'cancellation',
+        ];
+
+        if ($isStaff) {
+            $relations[] = 'rentals.crewAssignments.crew:id,name,phone,role';
+            $relations[] = 'payments.verifiedBy:id,name,role';
+            $relations[] = 'collaterals';
+        }
+
+        $order = RentalOrder::with($relations)->where('order_code', $orderCode)->firstOrFail();
+
+        if (! $isStaff) {
+            $order->setRelation('collaterals', collect());
+            $order->payments->each(fn ($p) => $p->setRelation('verifiedBy', null));
+            $order->rentals->each(function ($r): void {
+                if ($r->relationLoaded('crewAssignments')) {
+                    $r->crewAssignments->each(fn ($ca) => $ca->setRelation('crew', null));
+                }
+            });
+        }
 
         if (Auth::check() && Auth::user()->isCustomer() && $order->customer_id !== Auth::id()) {
             abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
         }
 
+        $isCancellable = $order->cancellation === null
+            && ! $order->rentals->contains(fn ($r) => in_array($r->status, ['active_rented', 'partial_return', 'completed', 'cancelled', 'expired', 'no_show'], true));
+
+        $cancelPreview = $isCancellable
+            ? DB::selectOne('SELECT days_before, fee_percentage, fee_amount, refund_amount FROM fn_calculate_cancellation_fee(?, NOW(), false)', [$order->id])
+            : null;
+
         return view('orders.show', [
             'order' => $order,
+            'isCancellable' => $isCancellable,
+            'cancelPreview' => $cancelPreview,
         ]);
+    }
+
+    public function cancelOrder(Request $request, string $orderCode)
+    {
+        DB::statement('CALL sp_release_expired_online_holds()');
+        DB::statement('CALL sp_release_no_show_bookings()');
+
+        $order = RentalOrder::with(['rentals', 'cancellation'])
+            ->where('order_code', $orderCode)
+            ->firstOrFail();
+
+        $user = Auth::user();
+        $isStaff = in_array($user->role, ['admin', 'owner'], true);
+
+        if (! $isStaff && $order->customer_id !== $user->id) {
+            abort(403, 'Anda tidak memiliki akses untuk membatalkan pesanan ini.');
+        }
+
+        if ($order->rentals->contains(fn ($r) => $r->status === 'no_show')) {
+            return redirect()->route('orders.show', $order->order_code)
+                ->with('success', "Pesanan {$order->order_code} sudah berstatus No-Show (DP Hangus).");
+        }
+
+        if ($order->cancellation !== null || $order->rentals->contains(fn ($r) => $r->status === 'cancelled')) {
+            return redirect()->route('orders.show', $order->order_code)
+                ->with('success', "Pesanan {$order->order_code} sudah dibatalkan sebelumnya.");
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+            'cancellation_type' => ['nullable', 'string', 'in:customer_cancel,store_internal_incident'],
+        ], [
+            'reason.required' => 'Alasan pembatalan wajib diisi.',
+            'reason.min' => 'Alasan pembatalan minimal 5 karakter.',
+        ]);
+
+        $cancelType = ($isStaff && ($validated['cancellation_type'] ?? 'customer_cancel') === 'store_internal_incident')
+            ? 'store_internal_incident'
+            : 'customer_cancel';
+
+        try {
+            DB::transaction(function () use ($order, $user, $cancelType, $validated) {
+                $actorId = $user->id;
+                DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                DB::statement('CALL sp_cancel_rental_order(?, ?, ?, ?)', [
+                    $order->id,
+                    $actorId,
+                    $cancelType,
+                    $validated['reason'],
+                ]);
+            });
+        } catch (\Throwable $e) {
+            return back()->withInput()->withErrors(['cancel' => $e->getMessage()]);
+        }
+
+        return redirect()->route('orders.show', $order->order_code)
+            ->with('success', "Pesanan {$order->order_code} berhasil dibatalkan melalui sistem. Seluruh jadwal unit fisik telah dilepaskan kembali ke katalog.");
     }
 
     public function printInvoice(string $orderCode)
     {
-        $order = RentalOrder::with([
+        $isStaff = in_array(Auth::user()?->role, ['admin', 'owner'], true);
+
+        $relations = [
             'customerProfile',
             'rentals.items.product.inclusions',
             'rentals.items.allocations.productUnit',
-            'payments.verifiedBy',
-            'collaterals',
+            'payments',
             'receipts',
-        ])->where('order_code', $orderCode)->firstOrFail();
+        ];
+
+        if ($isStaff) {
+            $relations[] = 'payments.verifiedBy:id,name,role';
+            $relations[] = 'collaterals';
+        }
+
+        $order = RentalOrder::with($relations)->where('order_code', $orderCode)->firstOrFail();
+
+        if (! $isStaff) {
+            $order->setRelation('collaterals', collect());
+            $order->payments->each(fn ($p) => $p->setRelation('verifiedBy', null));
+            $order->rentals->each(function ($r): void {
+                if ($r->relationLoaded('crewAssignments')) {
+                    $r->crewAssignments->each(fn ($ca) => $ca->setRelation('crew', null));
+                }
+            });
+        }
 
         if (Auth::check() && Auth::user()->isCustomer() && $order->customer_id !== Auth::id()) {
             abort(403, 'Anda tidak memiliki akses ke invoice pesanan ini.');
@@ -413,6 +565,11 @@ class CartCheckoutController extends Controller
         $msgSuccess = 'Pembayaran Booking Fee (DP 60%) berhasil diverifikasi! Jadwal unit Anda telah terkunci (BOOKED). Sisa pelunasan 40% dibayarkan langsung di kasir saat pengambilan alat.';
 
         DB::transaction(function () use ($order, $data, $paymentType, $payAmount) {
+            $actorId = (int) (Auth::id() ?? $order->customer_id ?? 0);
+            if ($actorId > 0) {
+                DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+            }
+
             $pgRef = 'PG-'.strtoupper($data['gateway_channel']).'-'.strtoupper(Str::random(8));
 
             // Simpan pembayaran verified
