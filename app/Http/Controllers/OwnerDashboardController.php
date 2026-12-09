@@ -8,9 +8,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class OwnerDashboardController extends Controller
 {
+    private const CREW_SPECIALTIES = [
+        'Camera Assistant & Lens Tech',
+        'Lighting & Grip Crew (Gaffer Team)',
+        'Power & Genset Technician',
+        'Broadcast & Live Streaming Crew',
+        'Cameraman / DOP (Director of Photography)',
+    ];
+
     public function index(Request $request)
     {
         if (Auth::user()->role !== 'owner') {
@@ -153,6 +162,8 @@ class OwnerDashboardController extends Controller
             ->orderByDesc('cb.created_at')
             ->get();
 
+        $crewSpecialties = self::CREW_SPECIALTIES;
+
         return view('owner.dashboard', compact(
             'financialSummaries',
             'recentExpenses',
@@ -168,7 +179,8 @@ class OwnerDashboardController extends Controller
             'rentalsNeedingCrew',
             'kpi',
             'corporatePortfolio',
-            'blacklistProposals'
+            'blacklistProposals',
+            'crewSpecialties'
         ));
     }
 
@@ -232,7 +244,7 @@ class OwnerDashboardController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'specialty' => ['nullable', 'string', 'max:60'],
+            'specialty' => ['required', 'string', 'max:60', Rule::in(self::CREW_SPECIALTIES)],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:6', 'max:100'],
@@ -240,6 +252,8 @@ class OwnerDashboardController extends Controller
             'email.unique' => 'Email tersebut sudah terdaftar pada akun lain.',
             'phone.unique' => 'Nomor HP/WA tersebut sudah terdaftar pada akun lain.',
             'password.min' => 'Kata sandi minimal 6 karakter.',
+            'specialty.required' => 'Spesialisasi / divisi wajib dipilih.',
+            'specialty.in' => 'Pilih salah satu spesialisasi / divisi yang tersedia.',
         ]);
 
         $fullName = trim($validated['name']);

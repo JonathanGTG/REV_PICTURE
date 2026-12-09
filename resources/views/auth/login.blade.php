@@ -27,11 +27,11 @@
                 </div>
 
                 <!-- Product Visual in Light Frame (Figma Style) -->
-                <div class="my-6 p-6 rounded-2xl bg-[#F0F0F0] flex items-center justify-center relative z-10">
+                <div class="my-6 rounded-2xl bg-[#F0F0F0] relative z-10 overflow-hidden aspect-[4/3]">
                     <img 
                         src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=400&q=80" 
                         alt="Sony Camera" 
-                        class="w-full h-36 object-contain"
+                        class="block w-full h-full object-cover"
                     >
                 </div>
 

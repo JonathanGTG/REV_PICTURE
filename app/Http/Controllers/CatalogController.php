@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Services\RentalAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class CatalogController extends Controller
@@ -91,9 +92,23 @@ class CatalogController extends Controller
             $products = $products->sortBy('name')->values();
         }
 
+        $perPage = 12;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $products = new LengthAwarePaginator(
+            $products->forPage($currentPage, $perPage)->values(),
+            $products->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+                'pageName' => 'page',
+            ]
+        );
+        $products->withQueryString()->fragment('katalog');
+
         // Hitung stok unit tersedia secara real-time (Optimasi Poin 4: Set-Based Batch Query tanpa N+1)
         $availabilityMap = $this->availabilityService->getBatchAvailableStockCounts(
-            $products,
+            $products->getCollection(),
             $startAt,
             $dueAt
         );

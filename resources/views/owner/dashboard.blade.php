@@ -104,10 +104,6 @@
             <p class="text-neutral-500 text-[11px] mt-1 leading-relaxed">Penugasan kru, pengaturan honor, pencairan kas, dan persetujuan blacklist dijaga langsung oleh Trigger PostgreSQL.</p>
         </div>
 
-        <form action="{{ route('logout') }}" method="POST" class="pt-2">
-            @csrf
-            <button type="submit" class="text-xs font-bold text-revRed hover:underline cursor-pointer">Keluar akun</button>
-        </form>
     </aside>
 
     <!-- Main Content -->
@@ -120,9 +116,8 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Ringkasan Keuangan &amp; Arus Kas</h1>
-                    <p class="text-xs sm:text-sm text-neutral-500 mt-1">Data real-time dari <code class="font-mono text-revRed">v_owner_financial_summary_monthly</code> (termasuk DP 60%, pelunasan 40%, denda, klaim, dan pengeluaran).</p>
                 </div>
-                <button type="button" onclick="switchOwnerTab('expenses')" class="px-4 py-2 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold transition cursor-pointer self-start sm:self-auto">
+                <button type="button" onclick="switchOwnerTab('expenses')" class="px-4 py-2 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto">
                     + Catat Pengeluaran Kas
                 </button>
             </div>
@@ -239,7 +234,6 @@
         <section id="owner-tab-expenses" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Pengeluaran Kas Toko</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Catat biaya operasional, servis alat, gaji, atau pembelian aset. Dijaga ketat oleh trigger <code class="font-mono text-revRed">trg_check_expense_role</code>.</p>
             </div>
 
             <form action="{{ route('owner.expenses.store') }}" method="POST" class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
@@ -342,7 +336,6 @@
         <section id="owner-tab-blacklist" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Otorisasi Blacklist Pelanggan</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Tinjau dan putuskan pengajuan sanksi dari Admin. Persetujuan langsung memblokir akun via <code class="font-mono text-revRed">sp_verify_customer_blacklist</code>.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -446,7 +439,6 @@
                     <div>
                         <h2 class="text-base font-extrabold text-neutral-900 flex items-center gap-2">
                             <span>Portofolio Klien Rekanan B2B &amp; Production House</span>
-                            <span class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-xs font-bold font-mono">v_corporate_client_portfolio</span>
                         </h2>
                         <p class="text-xs text-neutral-500 mt-0.5">Monitoring volume transaksi dan status legalitas PO klien institusi / PH.</p>
                     </div>
@@ -511,7 +503,6 @@
         <section id="owner-tab-crews" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Penugasan &amp; Pencairan Honor Kru</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Otoritas penuh Owner: tugaskan kru ke pesanan, atur/negosiasi nominal honor, dan cairkan honorarium via <code class="font-mono text-revRed">sp_payout_crew_honorarium</code>.</p>
             </div>
 
             <!-- 3 Live Stat Cards -->
@@ -547,8 +538,16 @@
                         <input type="text" name="name" value="{{ old('name') }}" required placeholder="Contoh: Hendra Wijaya" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-neutral-700 mb-1">Spesialisasi / Divisi (Opsional)</label>
-                        <input type="text" name="specialty" value="{{ old('specialty') }}" placeholder="Contoh: Lighting & Genset / Operator Kamera" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900">
+                        <label for="specialty" class="block text-xs font-semibold text-neutral-700 mb-1">Spesialisasi / Divisi *</label>
+                        <select id="specialty" name="specialty" required class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-900">
+                            <option value="" disabled @selected(! in_array(old('specialty'), $crewSpecialties, true))>Pilih spesialisasi / divisi</option>
+                            @foreach($crewSpecialties as $crewSpecialty)
+                                <option value="{{ $crewSpecialty }}" @selected(old('specialty') === $crewSpecialty)>{{ $crewSpecialty }}</option>
+                            @endforeach
+                        </select>
+                        @error('specialty')
+                            <p class="mt-1 text-xs text-revRed" role="alert">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -786,7 +785,6 @@
         <section id="owner-tab-utilization" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Produktivitas &amp; Utilisasi Aset</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Data real-time dari <code class="font-mono text-revRed">v_equipment_utilization_rate</code> untuk memantau performa tiap unit fisik.</p>
             </div>
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -855,7 +853,6 @@
         <section id="owner-tab-audit" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Audit Trail Explorer</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Riwayat hanya-baca otomatis dari <code class="font-mono text-revRed">v_audit_trail_timeline</code> — melacak seluruh transaksi, perubahan status, unit, kru, dan blacklist.</p>
             </div>
 
             <div class="bg-white rounded-2xl border border-revBorder shadow-xs overflow-hidden">
@@ -904,7 +901,6 @@
         <section id="owner-tab-topproducts" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Peringkat Alat Terlaris &amp; Kontribusi Omset</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Data real-time dari <code class="font-mono text-revRed">v_top_rented_products</code> (hanya transaksi valid terkonfirmasi/aktif/selesai).</p>
             </div>
             <div class="bg-white rounded-2xl border border-revBorder shadow-xs overflow-hidden">
                 <div class="overflow-x-auto">
@@ -945,7 +941,6 @@
         <section id="owner-tab-claims" class="owner-tab-pane space-y-6 hidden">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Rekapitulasi Klaim Kerusakan &amp; Kehilangan</h1>
-                <p class="text-xs sm:text-sm text-neutral-500 mt-1">Data real-time dari <code class="font-mono text-revRed">v_damage_claims_recap</code>.</p>
             </div>
             <div class="bg-white rounded-2xl border border-revBorder shadow-xs overflow-hidden">
                 @if($damageClaims->isEmpty())

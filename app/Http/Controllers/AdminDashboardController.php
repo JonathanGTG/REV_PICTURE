@@ -12,10 +12,13 @@ use App\Models\Receipt;
 use App\Models\RentalCollateral;
 use App\Models\RentalOrder;
 use App\Models\UnitHandoverChecklist;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminDashboardController extends Controller
 {
@@ -50,8 +53,15 @@ class AdminDashboardController extends Controller
             ->orderBy('name')
             ->get();
 
-        $rentedUnitIds = DB::table('rental_unit_allocations')
+        $activeUnitAllocations = DB::table('rental_unit_allocations')
+            ->whereIn('allocation_status', ['held', 'confirmed', 'picked_up'])
+            ->get(['product_unit_id', 'allocation_status']);
+
+        $rentedUnitIds = $activeUnitAllocations
             ->where('allocation_status', 'picked_up')
+            ->pluck('product_unit_id')
+            ->unique();
+        $activeAllocationUnitIds = $activeUnitAllocations
             ->pluck('product_unit_id')
             ->unique();
 
@@ -91,7 +101,7 @@ class AdminDashboardController extends Controller
             'ready_orders' => DB::table('rentals')->whereIn('status', ['confirmed', 'ready_for_pickup'])->count(),
             'rented_orders' => DB::table('rentals')->where('status', 'active_rented')->count(),
             'completed_orders' => DB::table('rentals')->where('status', 'completed')->count(),
-            'total_units' => DB::table('product_units')->count(),
+            'total_units' => DB::table('product_units')->where('condition_status', '!=', 'retired')->count(),
             'available_units' => max(0, $totalAvailableCondition - $rentedUnitsCount),
             'rented_units' => $rentedUnitsCount,
             'maintenance_units' => DB::table('product_units')->whereIn('condition_status', ['maintenance', 'damaged'])->count(),
@@ -238,6 +248,7 @@ class AdminDashboardController extends Controller
             'packageStocks',
             'stockProducts',
             'rentedUnitIds',
+            'activeAllocationUnitIds',
             'ordersList',
             'adminKpi',
             'standaloneProducts',
@@ -1220,102 +1231,227 @@ class AdminDashboardController extends Controller
     }
 
     /**
-     * Penyesuaian Stok Fisik Manual (Tambah Unit Baru / Nonaktifkan Unit Available) pada Tabel product_units
+     * Sesuaikan stok fisik dengan menambah unit atau mengubah status unit terpilih.
      */
-    public function adjustStock(Request $request)
+    public function adjustStock(Request $request): RedirectResponse
     {
         if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
             abort(403, 'Akses Ditolak.');
         }
 
+        $adjustType = $request->input('adjust_type');
+        $addMode = $request->input('add_mode');
+        $isAddingNewUnits = $adjustType === 'add' && $addMode === 'new';
+        $isSelectingExistingUnits = $adjustType === 'sub'
+            || ($adjustType === 'add' && $addMode === 'existing');
+        $addReasons = $addMode === 'existing'
+            ? [
+                'Penambahan dari stok lama / stock opname',
+                'Pengembalian dari servis eksternal',
+            ]
+            : [
+                'Pembelian unit baru',
+                'Penambahan dari stok lama / stock opname',
+                'Pengembalian dari servis eksternal',
+            ];
+        $removeReasons = [
+            'Unit rusak / masuk perawatan',
+            'Unit hilang',
+            'Unit dijual / afkir',
+            'Koreksi selisih stock opname',
+        ];
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
-            'adjust_type' => ['required', 'string', 'in:add,sub'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
-            'reason' => ['required', 'string', 'min:3', 'max:255'],
+            'adjust_type' => ['required', Rule::in(['add', 'sub'])],
+            'add_mode' => ['required_if:adjust_type,add', 'prohibited_if:adjust_type,sub', Rule::in(['existing', 'new'])],
+            'quantity' => [$isAddingNewUnits ? 'required' : 'prohibited', 'integer', 'min:1', 'max:50'],
+            'units' => [$isAddingNewUnits ? 'required' : 'prohibited', 'array', 'min:1', 'max:50'],
+            'units.*.unit_code' => ['required', 'string', 'max:50', 'distinct'],
+            'units.*.serial_number' => ['nullable', 'string', 'max:100'],
+            'units.*.condition_status' => ['required', Rule::in(['available', 'maintenance', 'damaged'])],
+            'unit_ids' => [$isSelectingExistingUnits ? 'required' : 'prohibited', 'array', 'min:1', 'max:50'],
+            'unit_ids.*' => ['required', 'integer', 'distinct', 'exists:product_units,id'],
+            'reason' => ['required', 'string', Rule::in($adjustType === 'sub' ? $removeReasons : $addReasons)],
+            'additional_notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'product_id.required' => 'Pilih produk yang akan disesuaikan stoknya.',
             'quantity.min' => 'Jumlah unit minimal 1.',
-            'reason.required' => 'Alasan penyesuaian stok wajib diisi.',
+            'quantity.required' => 'Jumlah unit baru wajib diisi.',
+            'units.required_if' => 'Detail setiap unit baru wajib diisi.',
+            'units.required' => 'Detail setiap unit baru wajib diisi.',
+            'units.*.unit_code.required' => 'Kode unit wajib diisi.',
+            'units.*.unit_code.distinct' => 'Setiap unit baru harus memiliki kode unit yang berbeda.',
+            'units.*.condition_status.required' => 'Kondisi awal setiap unit wajib dipilih.',
+            'unit_ids.required' => 'Pilih setidaknya satu unit yang akan disesuaikan.',
+            'unit_ids.*.exists' => 'Salah satu unit yang dipilih tidak lagi tersedia.',
+            'reason.required' => 'Alasan penyesuaian stok wajib dipilih.',
+            'reason.in' => 'Pilih alasan penyesuaian dari daftar yang tersedia.',
         ]);
 
-        $product = Product::with('units')->findOrFail($validated['product_id']);
-        $qty = (int) $validated['quantity'];
-        $reason = trim($validated['reason']);
+        $quantity = $isAddingNewUnits
+            ? (int) $validated['quantity']
+            : count($validated['unit_ids']);
 
-        try {
-            DB::transaction(function () use ($product, $validated, $qty, $reason) {
-                $actorId = Auth::id();
-                DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
-
-                if ($validated['adjust_type'] === 'add') {
-                    // Tentukan prefix kode unit dari unit eksisting, atau buat dari slug
-                    $existingCodes = $product->units->pluck('unit_code')->all();
-                    $prefix = 'UNIT-'.strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $product->slug), 0, 8));
-                    $maxNum = 0;
-
-                    foreach ($existingCodes as $code) {
-                        if (preg_match('/^(.*)-(\d+)$/', $code, $m)) {
-                            $prefix = $m[1];
-                            $maxNum = max($maxNum, (int) $m[2]);
-                        }
-                    }
-
-                    for ($i = 1; $i <= $qty; $i++) {
-                        $nextNum = $maxNum + $i;
-                        $unitCode = sprintf('%s-%02d', $prefix, $nextNum);
-                        while (DB::table('product_units')->where('product_id', $product->id)->where('unit_code', $unitCode)->exists()) {
-                            $nextNum++;
-                            $unitCode = sprintf('%s-%02d', $prefix, $nextNum);
-                        }
-
-                        ProductUnit::create([
-                            'product_id' => $product->id,
-                            'unit_code' => $unitCode,
-                            'serial_number' => 'SN-'.strtoupper(Str::random(4)).'-'.now()->format('ymd').sprintf('%02d', $nextNum),
-                            'condition_status' => 'available',
-                            'default_buffer_minutes' => 60,
-                            'acquired_at' => now()->toDateString(),
-                            'notes' => "Penambahan stok manual Admin: {$reason}",
-                        ]);
-                    }
-                } else {
-                    // Kurangi stok: pilih unit berstatus available yang TIDAK sedang di-hold / confirmed / picked_up
-                    $removableUnits = ProductUnit::where('product_id', $product->id)
-                        ->where('condition_status', 'available')
-                        ->whereNotExists(function ($q) {
-                            $q->select(DB::raw(1))
-                                ->from('rental_unit_allocations as rua')
-                                ->whereColumn('rua.product_unit_id', 'product_units.id')
-                                ->whereIn('rua.allocation_status', ['held', 'confirmed', 'picked_up']);
-                        })
-                        ->orderByDesc('id')
-                        ->limit($qty)
-                        ->get();
-
-                    if ($removableUnits->count() < $qty) {
-                        throw new \RuntimeException(
-                            "Tidak dapat mengurangi {$qty} unit untuk {$product->name}: hanya ada {$removableUnits->count()} unit bebas yang tidak sedang dipinjam/dipesan."
-                        );
-                    }
-
-                    foreach ($removableUnits as $u) {
-                        $u->update([
-                            'condition_status' => 'retired',
-                            'notes' => "Pengurangan stok manual Admin (Retired): {$reason}",
-                        ]);
-                    }
-                }
-            });
-        } catch (\Throwable $e) {
-            return redirect()->route('admin.dashboard', ['tab' => 'stock'])
-                ->withErrors(['stock_adjust' => $e->getMessage()]);
+        if ($isAddingNewUnits && count($validated['units']) !== $quantity) {
+            throw ValidationException::withMessages([
+                'units' => 'Jumlah detail unit harus sama dengan jumlah unit yang ditambahkan.',
+            ]);
         }
 
-        $verb = $validated['adjust_type'] === 'add' ? "ditambah +{$qty} unit baru" : "dikurangi -{$qty} unit (status retired)";
+        $product = DB::transaction(function () use ($validated): Product {
+            $product = Product::query()
+                ->where('is_package', false)
+                ->lockForUpdate()
+                ->findOrFail($validated['product_id']);
+            $actorId = (string) Auth::id();
+
+            DB::select("SELECT set_config('app.current_user_id', ?, true)", [$actorId]);
+
+            $additionalNotes = trim((string) ($validated['additional_notes'] ?? ''));
+            $actionNote = trim($validated['reason'].($additionalNotes !== '' ? " - {$additionalNotes}" : ''));
+
+            $isAddingNewUnits = $validated['adjust_type'] === 'add' && $validated['add_mode'] === 'new';
+            $isReactivatingUnits = $validated['adjust_type'] === 'add' && $validated['add_mode'] === 'existing';
+
+            if ($isAddingNewUnits) {
+                $unitDetails = array_map(function (array $unit): array {
+                    $unit['unit_code'] = trim($unit['unit_code']);
+                    $unit['serial_number'] = isset($unit['serial_number']) && trim($unit['serial_number']) !== ''
+                        ? trim($unit['serial_number'])
+                        : null;
+
+                    return $unit;
+                }, $validated['units']);
+                $unitCodes = array_column($unitDetails, 'unit_code');
+                $serialNumbers = array_values(array_filter(
+                    array_column($unitDetails, 'serial_number'),
+                    fn ($serialNumber): bool => $serialNumber !== null
+                ));
+
+                if (count($unitCodes) !== count(array_unique($unitCodes))) {
+                    throw ValidationException::withMessages([
+                        'units' => 'Setiap unit baru harus memiliki kode unit yang berbeda.',
+                    ]);
+                }
+
+                $existingCodes = $product->units()->lockForUpdate()->pluck('unit_code')->all();
+                if (array_intersect($unitCodes, $existingCodes) !== []) {
+                    throw ValidationException::withMessages([
+                        'units' => 'Kode unit sudah digunakan pada produk ini.',
+                    ]);
+                }
+
+                if (count($serialNumbers) !== count(array_unique($serialNumbers))) {
+                    throw ValidationException::withMessages([
+                        'units' => 'Serial number pada unit baru harus berbeda.',
+                    ]);
+                }
+
+                if ($serialNumbers !== [] && ProductUnit::query()->whereIn('serial_number', $serialNumbers)->exists()) {
+                    throw ValidationException::withMessages([
+                        'units' => 'Salah satu serial number sudah digunakan unit lain.',
+                    ]);
+                }
+
+                foreach ($unitDetails as $unitData) {
+                    $unit = ProductUnit::create([
+                        'product_id' => $product->id,
+                        'unit_code' => $unitData['unit_code'],
+                        'serial_number' => $unitData['serial_number'],
+                        'condition_status' => $unitData['condition_status'],
+                        'default_buffer_minutes' => 60,
+                        'acquired_at' => now()->toDateString(),
+                        'notes' => $actionNote,
+                    ]);
+
+                    DB::table('inventory_logs')->insert([
+                        'product_unit_id' => $unit->id,
+                        'old_status' => null,
+                        'new_status' => $unitData['condition_status'],
+                        'action_note' => $actionNote,
+                        'actor_id' => $actorId,
+                        'created_at' => now(),
+                    ]);
+                }
+
+                return $product;
+            }
+
+            $unitIds = $validated['unit_ids'];
+            $selectedUnits = ProductUnit::query()
+                ->where('product_id', $product->id)
+                ->whereIn('id', $unitIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($selectedUnits->count() !== count($unitIds)) {
+                throw ValidationException::withMessages([
+                    'unit_ids' => 'Pilih unit yang termasuk dalam produk ini.',
+                ]);
+            }
+
+            $allowedStatuses = $isReactivatingUnits
+                ? ['maintenance', 'damaged']
+                : ['available', 'maintenance'];
+
+            if ($selectedUnits->contains(fn (ProductUnit $unit): bool => ! in_array($unit->condition_status, $allowedStatuses, true))) {
+                throw ValidationException::withMessages([
+                    'unit_ids' => $isReactivatingUnits
+                        ? 'Hanya unit perawatan atau rusak yang dapat diaktifkan kembali.'
+                        : 'Hanya unit tersedia atau perawatan yang dapat dipilih.',
+                ]);
+            }
+
+            $allocatedUnitIds = DB::table('rental_unit_allocations')
+                ->whereIn('product_unit_id', $unitIds)
+                ->whereIn('allocation_status', ['held', 'confirmed', 'picked_up'])
+                ->pluck('product_unit_id')
+                ->all();
+
+            if ($allocatedUnitIds !== []) {
+                throw ValidationException::withMessages([
+                    'unit_ids' => 'Unit yang sedang disewa atau dipesan tidak dapat dikurangi.',
+                ]);
+            }
+
+            $newStatus = $isReactivatingUnits
+                ? 'available'
+                : ($validated['reason'] === 'Unit rusak / masuk perawatan' ? 'maintenance' : 'retired');
+
+            foreach ($selectedUnits as $unit) {
+                $oldStatus = $unit->condition_status;
+
+                $unit->update([
+                    'condition_status' => $newStatus,
+                    'notes' => trim(implode(PHP_EOL, array_filter([
+                        $unit->notes,
+                        "Penyesuaian stok: {$actionNote}",
+                    ]))),
+                ]);
+
+                DB::table('inventory_logs')->insert([
+                    'product_unit_id' => $unit->id,
+                    'old_status' => $oldStatus,
+                    'new_status' => $newStatus,
+                    'action_note' => $actionNote,
+                    'actor_id' => $actorId,
+                    'created_at' => now(),
+                ]);
+            }
+
+            return $product;
+        });
+
+        $verb = $isAddingNewUnits
+            ? "ditambah {$quantity} unit fisik"
+            : ($validated['adjust_type'] === 'add'
+                ? "{$quantity} unit existing diaktifkan"
+                : "{$quantity} unit diperbarui");
 
         return redirect()->route('admin.dashboard', ['tab' => 'stock'])
-            ->with('success', "Stok {$product->name} berhasil {$verb} dan langsung sinkron ke Katalog!");
+            ->with('success', "Stok {$product->name} berhasil disesuaikan: {$verb}.");
     }
 
     /**

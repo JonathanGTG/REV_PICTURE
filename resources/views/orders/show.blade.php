@@ -771,9 +771,9 @@
             <!-- Kotak Pembatalan Pesanan (via Stored Procedure sp_cancel_rental_order) -->
             @if(!empty($isCancellable))
                 <details class="bg-white rounded-2xl border border-neutral-200 p-5 shadow-xs text-xs">
-                    <summary class="font-bold text-neutral-700 hover:text-revRed cursor-pointer select-none flex items-center justify-between">
+                    <summary class="list-none flex items-center justify-between gap-3 rounded-xl bg-revRed px-4 py-3 font-bold text-white hover:bg-revRedHover cursor-pointer select-none transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-revRed focus-visible:ring-offset-2">
                         <span>Batalkan Pesanan Ini</span>
-                        <span class="text-[10px] font-semibold text-neutral-400">Pasal 3 S&amp;K</span>
+                        <span class="text-[10px] font-semibold text-white/80">Pasal 3 S&amp;K</span>
                     </summary>
 
                     <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan pesanan {{ $order->order_code }}? Jadwal unit akan langsung dilepaskan kembali ke katalog.');" class="mt-4 pt-4 border-t border-neutral-100 space-y-3">

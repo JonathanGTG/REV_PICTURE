@@ -80,13 +80,30 @@
                     <span class="text-neutral-600">|</span>
                     <span class="text-xs font-bold uppercase tracking-wider text-neutral-300 font-heading">OWNER PANEL</span>
                 </div>
-                <div class="flex items-center gap-5">
-                    <span class="px-3.5 py-1.5 rounded-full bg-neutral-900 border border-neutral-700 text-xs text-neutral-300 font-medium">
-                        Akses Owner
-                    </span>
-                    <div class="text-right">
-                        <p class="text-xs font-bold text-white">{{ auth()->user()->name ?? 'Pemilik Usaha' }}</p>
-                        <p class="text-[10px] text-neutral-400">REV PICTURE</p>
+                <div class="flex items-center">
+                    <div class="relative" id="user-menu-wrapper">
+                        <button type="button" onclick="toggleUserDropdown(event)" class="flex items-center gap-2 py-1 px-2.5 rounded-full bg-neutral-800 border border-neutral-700 text-xs font-medium text-white hover:border-neutral-500 transition cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-revRed text-white font-bold flex items-center justify-center text-[10px]">
+                                {{ substr(auth()->user()->name, 0, 1) }}
+                            </span>
+                            <span class="max-w-[120px] truncate">{{ auth()->user()->name ?? 'Pemilik Usaha' }}</span>
+                            <svg class="w-3.5 h-3.5 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div id="user-menu-dropdown" class="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-revBorder py-2 hidden text-xs z-50">
+                            <div class="px-4 py-2 border-b border-gray-100">
+                                <p class="font-bold text-gray-900 truncate">{{ auth()->user()->name }}</p>
+                                <p class="text-gray-500 text-[10px] uppercase font-bold text-revRed">Owner</p>
+                            </div>
+                            <a href="{{ route('user.profile') }}" class="flex items-center gap-2 px-4 py-2.5 hover:bg-gray-50 text-gray-800 font-semibold border-b border-gray-50">
+                                <span>👤</span>
+                                <span>Profil &amp; Akun Saya</span>
+                            </a>
+                            <a href="{{ route('owner.dashboard') }}" class="block px-4 py-2 hover:bg-amber-50 text-amber-900 font-bold">👑 Dashboard Owner</a>
+                            <form action="{{ route('logout') }}" method="POST" class="border-t border-gray-100 mt-1">
+                                @csrf
+                                <button type="submit" class="w-full text-left px-4 py-2 text-revRed hover:bg-red-50 font-semibold cursor-pointer">🚪 Keluar</button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -221,31 +238,14 @@
             </div>
         </header>
     @endif
-        <div class="px-4 pb-3 sm:hidden">
-            <form action="{{ route('catalog.index') }}" method="GET" class="relative">
-                <input 
-                    type="text" 
-                    name="q" 
-                    value="{{ request('q') }}"
-                    placeholder="Cari kamera, lensa, perlengkapan..."
-                    class="w-full pl-10 pr-4 py-2 text-xs rounded-full bg-neutral-900 border border-neutral-700 text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-revRed"
-                >
-                <svg class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                </svg>
-            </form>
-        </div>
-    </header>
-
     <!-- Flash Messages -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full pt-4">
         @if(session('success'))
-            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold shadow-xs flex items-center gap-2 mb-4">
+            <div id="flash-success-toast" role="status" aria-live="polite" aria-atomic="true" class="fixed top-24 left-4 z-[60] w-[calc(100vw-2rem)] max-w-md p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold shadow-lg flex items-center gap-2 transition-all duration-300">
                 <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
                 <span>{{ session('success') }}</span>
             </div>
         @endif
-
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full {{ $errors->any() ? 'pt-4' : '' }}">
         @if($errors->any())
             <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs shadow-xs mb-4">
                 <div class="font-bold flex items-center gap-1.5 mb-1">
@@ -262,7 +262,7 @@
     </div>
 
     <!-- Main Content -->
-    <main class="flex-1 pb-16">
+    <main class="flex-1 pb-16 {{ request()->routeIs('orders.show') ? 'w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8' : '' }} {{ request()->routeIs('cart.index', 'orders.index') ? 'px-4 sm:px-6 lg:px-8' : '' }}">
         @yield('content')
     </main>
 
@@ -307,6 +307,15 @@
                 menu.classList.add('hidden');
             }
         });
+
+        const successToast = document.getElementById('flash-success-toast');
+        if (successToast) {
+            window.setTimeout(() => {
+                successToast.style.opacity = '0';
+                successToast.style.transform = 'translateY(-0.5rem)';
+                window.setTimeout(() => successToast.remove(), 300);
+            }, 4000);
+        }
 
         // Progressive Web (Browser-Only): Service Worker untuk caching aset statis & halaman offline
         if ('serviceWorker' in navigator) {

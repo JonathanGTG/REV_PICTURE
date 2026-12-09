@@ -19,37 +19,79 @@
             </div>
 
             <!-- Banner Showcase Carousel (Figma Style) -->
-            <div class="mt-12 relative max-w-5xl mx-auto">
-                <div class="relative rounded-2xl overflow-hidden border border-neutral-800 shadow-2xl bg-neutral-900 aspect-16/7 sm:aspect-21/9 flex items-center justify-center">
-                    <img 
-                        src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1200&q=80" 
-                        alt="REVPICTURES Gear Showcase" 
-                        class="w-full h-full object-cover"
-                    >
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-6 sm:p-10">
-                        <div class="text-left">
-                            <span class="px-3 py-1 rounded-full bg-revRed text-white text-[10px] font-extrabold uppercase tracking-wider mb-2 inline-block font-heading">
-                                Official Store Medan
-                            </span>
-                            <h2 class="text-lg sm:text-2xl font-bold text-white font-heading">Peralatan Sinematografi & Broadcast Profesional</h2>
-                            <p class="text-neutral-300 text-xs sm:text-sm mt-1 max-w-xl">Sony, Canon, Lensa Cine, Lighting Nanlux/Nanlite, Gimbal DJI, hingga Sound Recorder.</p>
-                        </div>
+            <div id="showcase-carousel" role="region" aria-roledescription="carousel" aria-label="Banner promosi REVPICTURES" class="mt-12 relative max-w-5xl mx-auto">
+                <div class="relative rounded-2xl overflow-hidden border border-neutral-800 shadow-2xl bg-neutral-900 aspect-[16/7] sm:aspect-[21/9]">
+                    <div id="showcase-slide-1" data-carousel-slide role="group" aria-roledescription="slide" aria-label="Slide 1 dari 3" aria-hidden="false" class="absolute inset-0">
+                        <a href="{{ route('catalog.index', ['category' => 'kamera']) }}#katalog" aria-label="Lihat produk kamera di katalog" class="absolute inset-0 block">
+                            <img
+                                src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1200&q=80"
+                                alt=""
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-6 sm:p-10">
+                                <div class="text-left">
+                                    <span class="px-3 py-1 rounded-full bg-revRed text-white text-[10px] font-extrabold uppercase tracking-wider mb-2 inline-block font-heading">
+                                        Official Store Medan
+                                    </span>
+                                    <h2 class="text-lg sm:text-2xl font-bold text-white font-heading">Peralatan Sinematografi &amp; Broadcast Profesional</h2>
+                                    <p class="text-neutral-300 text-xs sm:text-sm mt-1 max-w-xl">Sony, Canon, Lensa Cine, Lighting Nanlux/Nanlite, Gimbal DJI, hingga Sound Recorder.</p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div id="showcase-slide-2" data-carousel-slide role="group" aria-roledescription="slide" aria-label="Slide 2 dari 3" aria-hidden="true" class="absolute inset-0 hidden">
+                        <a href="{{ route('catalog.index', ['category' => 'lighting-studio']) }}#katalog" aria-label="Lihat produk lighting di katalog" class="absolute inset-0 block">
+                            <img
+                                src="https://images.unsplash.com/photo-1471341971476-ae15ff5dd4ea?auto=format&fit=crop&w=1200&q=80"
+                                alt=""
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-6 sm:p-10">
+                                <div class="text-left">
+                                    <span class="px-3 py-1 rounded-full bg-revRed text-white text-[10px] font-extrabold uppercase tracking-wider mb-2 inline-block font-heading">
+                                        Lighting &amp; Grip
+                                    </span>
+                                    <h2 class="text-lg sm:text-2xl font-bold text-white font-heading">Ciptakan Suasana Visual yang Tepat</h2>
+                                    <p class="text-neutral-300 text-xs sm:text-sm mt-1 max-w-xl">Dari set film hingga acara live, lengkapi produksi dengan lighting dan grip yang siap digunakan.</p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div id="showcase-slide-3" data-carousel-slide role="group" aria-roledescription="slide" aria-label="Slide 3 dari 3" aria-hidden="true" class="absolute inset-0 hidden">
+                        <a href="{{ route('catalog.index', ['category' => 'audio-communication']) }}#katalog" aria-label="Lihat produk audio di katalog" class="absolute inset-0 block">
+                            <img
+                                src="https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=1200&q=80"
+                                alt=""
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-6 sm:p-10">
+                                <div class="text-left">
+                                    <span class="px-3 py-1 rounded-full bg-revRed text-white text-[10px] font-extrabold uppercase tracking-wider mb-2 inline-block font-heading">
+                                        Audio &amp; Live Streaming
+                                    </span>
+                                    <h2 class="text-lg sm:text-2xl font-bold text-white font-heading">Suara Jernih, Siaran Lebih Profesional</h2>
+                                    <p class="text-neutral-300 text-xs sm:text-sm mt-1 max-w-xl">Pilihan audio dan perangkat broadcast untuk kebutuhan konten, event, dan live streaming.</p>
+                                </div>
+                            </div>
+                        </a>
                     </div>
 
                     <!-- Carousel Arrows (Figma Red Square Style) -->
-                    <button class="absolute left-4 top-1/2 -translate-y-1/2 w-9 h-9 bg-revRed hover:bg-revRedHover text-white flex items-center justify-center shadow-md transition cursor-pointer">
+                    <button type="button" data-carousel-prev aria-label="Slide sebelumnya" class="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 bg-revRed hover:bg-revRedHover text-white flex items-center justify-center shadow-md transition cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
-                    <button class="absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 bg-revRed hover:bg-revRedHover text-white flex items-center justify-center shadow-md transition cursor-pointer">
+                    <button type="button" data-carousel-next aria-label="Slide berikutnya" class="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 bg-revRed hover:bg-revRedHover text-white flex items-center justify-center shadow-md transition cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
                     </button>
                 </div>
                 <!-- Carousel Dots & Sub-link -->
                 <div class="flex items-center justify-between px-2 pt-3 text-xs">
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-revRed"></span>
-                        <span class="w-2.5 h-2.5 rounded-full bg-neutral-300"></span>
-                        <span class="w-2.5 h-2.5 rounded-full bg-neutral-300"></span>
+                    <div class="flex items-center gap-1.5" role="group" aria-label="Pilih slide">
+                        <button type="button" data-carousel-dot aria-controls="showcase-slide-1" aria-current="true" aria-label="Tampilkan slide 1" class="w-2.5 h-2.5 rounded-full bg-revRed transition cursor-pointer"></button>
+                        <button type="button" data-carousel-dot aria-controls="showcase-slide-2" aria-current="false" aria-label="Tampilkan slide 2" class="w-2.5 h-2.5 rounded-full bg-neutral-300 transition cursor-pointer"></button>
+                        <button type="button" data-carousel-dot aria-controls="showcase-slide-3" aria-current="false" aria-label="Tampilkan slide 3" class="w-2.5 h-2.5 rounded-full bg-neutral-300 transition cursor-pointer"></button>
                     </div>
                     <a href="#katalog" class="text-[11px] font-semibold text-neutral-500 hover:text-revRed transition">Lihat Promo Lainnya</a>
                 </div>
@@ -122,7 +164,7 @@
                         $forYouAvail = (int) ($availabilityMap[$p->id] ?? $p->units->where('condition_status', 'available')->count());
                         $forYouUnitLabel = $p->is_package ? 'Set' : 'Unit';
                     @endphp
-                    <div class="bg-white rounded-xl border border-revBorder hover:border-neutral-400 p-4 flex flex-col justify-between transition shadow-2xs hover:shadow-md group">
+                    <div class="bg-slate-100 rounded-xl border border-slate-300 hover:bg-slate-50 hover:border-slate-400 p-4 flex flex-col justify-between transition shadow-sm hover:shadow-md group">
                         <div>
                             <!-- Image Frame with tag -->
                             <div class="aspect-square rounded-lg bg-[#F8F8F8] flex items-center justify-center mb-3 relative overflow-hidden">
@@ -231,7 +273,7 @@
                         </a>
                     </div>
 
-                    <form action="{{ route('catalog.index') }}#katalog" method="GET" class="space-y-5 text-xs">
+                    <form id="catalog-filter-form" action="{{ route('catalog.index') }}#katalog" method="GET" class="space-y-5 text-xs">
                         <!-- Filter Kategori -->
                         <div>
                             <span class="font-bold text-slate-900 block mb-2">Kategori</span>
@@ -279,6 +321,7 @@
                                         type="date" 
                                         name="start_date" 
                                         value="{{ request('start_date', now()->addDay()->toDateString()) }}"
+                                        min="{{ today()->toDateString() }}"
                                         class="w-full p-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-revRed"
                                     >
                                 </div>
@@ -346,18 +389,18 @@
                                 @endif
                             </h3>
                             <p class="text-[11px] text-slate-500">
-                                Menampilkan {{ method_exists($products, 'total') ? $products->total() : $products->count() }} perlengkapan siap sewa
+                                Menampilkan {{ $products->firstItem() ?? 0 }}-{{ $products->lastItem() ?? 0 }} dari {{ $products->total() }} perlengkapan siap sewa
                             </p>
                         </div>
                         <div class="flex items-center gap-2 text-xs">
                             <span class="text-slate-500">Urutkan:</span>
-                            <select 
-                                onchange="location = this.value;"
+                            <select
+                                data-catalog-sort
                                 class="p-1.5 px-3 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:border-revRed"
                             >
-                                <option value="{{ request()->fullUrlWithQuery(['sort' => 'recommended']) }}#katalog" {{ request('sort') === 'recommended' ? 'selected' : '' }}>Rekomendasi</option>
-                                <option value="{{ request()->fullUrlWithQuery(['sort' => 'price_asc']) }}#katalog" {{ request('sort') === 'price_asc' ? 'selected' : '' }}>Harga Terendah</option>
-                                <option value="{{ request()->fullUrlWithQuery(['sort' => 'price_desc']) }}#katalog" {{ request('sort') === 'price_desc' ? 'selected' : '' }}>Harga Tertinggi</option>
+                                <option value="{{ route('catalog.index', array_merge(request()->except('page'), ['sort' => 'recommended'])) }}#katalog" {{ request('sort') === 'recommended' ? 'selected' : '' }}>Rekomendasi</option>
+                                <option value="{{ route('catalog.index', array_merge(request()->except('page'), ['sort' => 'price_asc'])) }}#katalog" {{ request('sort') === 'price_asc' ? 'selected' : '' }}>Harga Terendah</option>
+                                <option value="{{ route('catalog.index', array_merge(request()->except('page'), ['sort' => 'price_desc'])) }}#katalog" {{ request('sort') === 'price_desc' ? 'selected' : '' }}>Harga Tertinggi</option>
                             </select>
                         </div>
                     </div>
@@ -378,10 +421,10 @@
                                     $cardAvail = (int) ($availabilityMap[$product->id] ?? $product->units->where('condition_status', 'available')->count());
                                     $cardUnitLabel = $product->is_package ? 'Set' : 'Unit';
                                 @endphp
-                                <div class="bg-white rounded-2xl border border-revBorder hover:border-neutral-400 p-3.5 flex flex-col justify-between transition duration-200 shadow-2xs hover:shadow-md group">
+                                <div class="bg-slate-100 rounded-2xl border border-slate-300 hover:bg-slate-50 hover:border-slate-400 p-3.5 flex flex-col justify-between transition duration-200 shadow-sm hover:shadow-md group">
                                     <div>
                                         <!-- Image Container with soft grey background -->
-                                        <div class="aspect-4/3 rounded-xl bg-neutral-100 flex items-center justify-center relative overflow-hidden mb-3">
+                                        <div class="aspect-video rounded-xl bg-neutral-100 flex items-center justify-center relative overflow-hidden mb-3">
                                             <span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded {{ $product->is_package ? 'bg-purple-600 text-white shadow-xs' : 'bg-revRed text-white' }} text-[9px] font-extrabold uppercase tracking-wider">
                                                 {{ $product->is_package ? '🎁 PAKET BUNDLE' : ($product->category->name ?? 'Gear') }}
                                             </span>
@@ -441,10 +484,10 @@
                             @endforeach
                         </div>
 
-                        @if(method_exists($products, 'links'))
+                        @if($products->hasPages())
                             <!-- Pagination (Figma Screen 2) -->
                             <div class="pt-6 flex justify-center">
-                                {{ $products->links() }}
+                                {{ $products->links('vendor.pagination.catalog') }}
                             </div>
                         @endif
                     @endif
@@ -466,13 +509,165 @@
 
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-            // Jika ada query filter atau sorting di URL, otomatis scroll langsung ke section katalog
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.toString().length > 0 && !window.location.hash) {
-                const katalogSection = document.getElementById('katalog');
-                if (katalogSection) {
-                    katalogSection.scrollIntoView({ behavior: 'smooth' });
+            const carousel = document.getElementById('showcase-carousel');
+            if (carousel) {
+                const slides = Array.from(carousel.querySelectorAll('[data-carousel-slide]'));
+                const dots = Array.from(carousel.querySelectorAll('[data-carousel-dot]'));
+                let activeIndex = 0;
+
+                const showSlide = (index) => {
+                    activeIndex = (index + slides.length) % slides.length;
+
+                    slides.forEach((slide, slideIndex) => {
+                        const isActive = slideIndex === activeIndex;
+                        slide.classList.toggle('hidden', !isActive);
+                        slide.setAttribute('aria-hidden', String(!isActive));
+                    });
+
+                    dots.forEach((dot, dotIndex) => {
+                        const isActive = dotIndex === activeIndex;
+                        dot.classList.toggle('bg-revRed', isActive);
+                        dot.classList.toggle('bg-neutral-300', !isActive);
+                        dot.setAttribute('aria-current', String(isActive));
+                    });
+                };
+
+                carousel.querySelector('[data-carousel-prev]').addEventListener('click', () => {
+                    showSlide(activeIndex - 1);
+                });
+                carousel.querySelector('[data-carousel-next]').addEventListener('click', () => {
+                    showSlide(activeIndex + 1);
+                });
+                dots.forEach((dot, index) => {
+                    dot.addEventListener('click', () => showSlide(index));
+                });
+            }
+
+            let activeCatalogRequest = null;
+            const updateCatalogSection = async (targetUrl, updateHistory = true) => {
+                if (activeCatalogRequest) {
+                    activeCatalogRequest.abort();
                 }
+
+                const requestController = new AbortController();
+                activeCatalogRequest = requestController;
+
+                try {
+                    const response = await fetch(targetUrl.href, {
+                        headers: {
+                            'Accept': 'text/html',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        signal: requestController.signal,
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Catalog request failed with status ${response.status}.`);
+                    }
+
+                    const responseHtml = await response.text();
+                    const responseDocument = new DOMParser().parseFromString(responseHtml, 'text/html');
+                    const nextCatalogSection = responseDocument.getElementById('katalog');
+                    const currentCatalogSection = document.getElementById('katalog');
+
+                    if (!nextCatalogSection || !currentCatalogSection) {
+                        throw new Error('Catalog section was not found in the response.');
+                    }
+
+                    currentCatalogSection.replaceWith(nextCatalogSection);
+
+                    if (updateHistory) {
+                        window.history.pushState({}, '', `${targetUrl.pathname}${targetUrl.search}#katalog`);
+                    }
+                } catch (error) {
+                    if (error.name === 'AbortError') {
+                        return;
+                    }
+
+                    console.error('Failed to update the catalog section.', error);
+                    window.location.assign(targetUrl.href);
+                } finally {
+                    if (activeCatalogRequest === requestController) {
+                        activeCatalogRequest = null;
+                    }
+                }
+            };
+
+            document.addEventListener('submit', (event) => {
+                const submittedForm = event.target;
+                if (!(submittedForm instanceof HTMLFormElement) || submittedForm.id !== 'catalog-filter-form') {
+                    return;
+                }
+
+                event.preventDefault();
+
+                const targetUrl = new URL(submittedForm.action, window.location.href);
+                const queryParams = new URLSearchParams(window.location.search);
+                const formFieldNames = new Set(
+                    Array.from(submittedForm.elements)
+                        .map((element) => element.name)
+                        .filter(Boolean)
+                );
+
+                formFieldNames.forEach((name) => queryParams.delete(name));
+                new FormData(submittedForm).forEach((value, name) => {
+                    if (typeof value === 'string') {
+                        queryParams.append(name, value);
+                    }
+                });
+                queryParams.delete('page');
+
+                targetUrl.search = queryParams.toString();
+                targetUrl.hash = 'katalog';
+                updateCatalogSection(targetUrl);
+            });
+
+            document.addEventListener('click', (event) => {
+                const clickedElement = event.target instanceof Element ? event.target : null;
+                const catalogLink = clickedElement?.closest('#katalog a[href*="#katalog"]');
+
+                if (
+                    !catalogLink
+                    || event.defaultPrevented
+                    || event.button !== 0
+                    || event.metaKey
+                    || event.ctrlKey
+                    || event.shiftKey
+                    || event.altKey
+                    || catalogLink.target === '_blank'
+                ) {
+                    return;
+                }
+
+                const targetUrl = new URL(catalogLink.href, window.location.href);
+                if (targetUrl.origin !== window.location.origin || targetUrl.pathname !== window.location.pathname) {
+                    return;
+                }
+
+                event.preventDefault();
+                updateCatalogSection(targetUrl);
+            });
+
+            document.addEventListener('change', (event) => {
+                const changedElement = event.target;
+                if (!(changedElement instanceof HTMLSelectElement) || !changedElement.matches('#katalog [data-catalog-sort]')) {
+                    return;
+                }
+
+                updateCatalogSection(new URL(changedElement.value, window.location.href));
+            });
+
+            window.addEventListener('popstate', () => {
+                updateCatalogSection(new URL(window.location.href), false);
+            });
+
+            // Kembali ke katalog setelah filter, sorting, atau kategori dipilih.
+            const urlParams = new URLSearchParams(window.location.search);
+            const katalogSection = document.getElementById('katalog');
+            const shouldScrollToCatalog = urlParams.toString().length > 0 || window.location.hash === '#katalog';
+
+            if (shouldScrollToCatalog && katalogSection) {
+                requestAnimationFrame(() => katalogSection.scrollIntoView({ behavior: 'auto', block: 'start' }));
             }
         });
     </script>

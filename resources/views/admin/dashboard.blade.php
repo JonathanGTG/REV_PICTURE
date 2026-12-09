@@ -5,77 +5,77 @@
 @section('content')
 <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 w-full flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
     <!-- Left Sidebar (Figma Desktop - Admin Frames 117:2, 117:30, 173:1117 s/d 173:1332) -->
-    <aside class="w-full md:w-56 lg:w-60 shrink-0 sticky top-20 space-y-6">
+    <aside class="w-full md:w-56 lg:w-60 shrink-0 md:sticky md:top-20 md:max-h-[calc(100vh-5rem)] md:overflow-y-auto md:overscroll-contain space-y-6 rounded-2xl bg-revRed p-4 shadow-lg shadow-revRed/15">
         <div>
-            <p class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2.5 px-2">KELOLA RENTAL</p>
+            <p class="text-[11px] font-bold text-white/75 uppercase tracking-wider mb-2.5 px-2">KELOLA RENTAL</p>
             <nav class="space-y-1">
-                <button type="button" onclick="switchAdminTab('orders')" id="nav-btn-orders" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition text-left cursor-pointer bg-red-50 text-revRed">
+                <button type="button" onclick="switchAdminTab('orders')" id="nav-btn-orders" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition text-left cursor-pointer bg-white text-revRed shadow-sm">
                     <span>Pesanan</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('stock')" id="nav-btn-stock" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-neutral-700 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('stock')" id="nav-btn-stock" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Stok produk</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
             </nav>
         </div>
 
         <div>
-            <p class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2.5 px-2">OPERASIONAL TOKO</p>
+            <p class="text-[11px] font-bold text-white/75 uppercase tracking-wider mb-2.5 px-2">OPERASIONAL TOKO</p>
             <nav class="space-y-1">
-                <button type="button" onclick="switchAdminTab('settlements')" id="nav-btn-settlements" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-neutral-700 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('settlements')" id="nav-btn-settlements" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span class="flex items-center gap-1.5">
                         <span>Tagihan pelunasan</span>
                         <span class="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{{ count($pendingSettlements) }}</span>
                     </span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('return')" id="nav-btn-return" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-neutral-700 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('return')" id="nav-btn-return" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span class="flex items-center gap-1.5">
                         <span>Pengembalian</span>
                         <span class="px-1.5 py-0.2 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold">{{ count($pendingReturns) }}</span>
                     </span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('print')" id="nav-btn-print" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-neutral-700 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('print')" id="nav-btn-print" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Pusat cetak</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('blacklist_proposal')" id="nav-btn-blacklist_proposal" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-neutral-700 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('blacklist_proposal')" id="nav-btn-blacklist_proposal" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Usulan blacklist</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
             </nav>
         </div>
 
         <div>
-            <p class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2.5 px-2">DATABASE & LOG</p>
+            <p class="text-[11px] font-bold text-white/75 uppercase tracking-wider mb-2.5 px-2">DATABASE & LOG</p>
             <nav class="space-y-1">
-                <button type="button" onclick="switchAdminTab('packages')" id="nav-btn-packages" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('packages')" id="nav-btn-packages" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Paket Bundling ({{ count($packageDetails) }})</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('schedule')" id="nav-btn-schedule" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('schedule')" id="nav-btn-schedule" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Agenda Harian ({{ count($dailySchedule) }})</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
-                <button type="button" onclick="switchAdminTab('logs')" id="nav-btn-logs" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-revRed hover:bg-neutral-50 transition text-left cursor-pointer">
+                <button type="button" onclick="switchAdminTab('logs')" id="nav-btn-logs" class="admin-nav-btn w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 transition text-left cursor-pointer">
                     <span>Log Aktivitas ({{ count($activityLogs) }})</span>
-                    <span class="text-neutral-400 text-xs">&rsaquo;</span>
+                    <span class="text-current text-xs opacity-60">&rsaquo;</span>
                 </button>
             </nav>
         </div>
 
         <!-- Info Card (Figma Style) -->
-        <div class="p-4 rounded-2xl bg-neutral-100 border border-neutral-200 text-xs">
-            <p class="font-bold text-neutral-900">Cek sebelum serah</p>
-            <p class="text-neutral-500 text-[11px] mt-1 leading-relaxed">Lunas, 4 dokumen asli, uji fungsi dan foto pelanggan wajib lengkap.</p>
+        <div class="p-4 rounded-2xl bg-white/10 border border-white/20 text-xs">
+            <p class="font-bold text-white">Cek sebelum serah</p>
+            <p class="text-white/75 text-[11px] mt-1 leading-relaxed">Lunas, 4 dokumen asli, uji fungsi dan foto pelanggan wajib lengkap.</p>
         </div>
 
         <!-- Logout Action -->
-        <form action="{{ route('logout') }}" method="POST" class="pt-2">
+        <form action="{{ route('logout') }}" method="POST" class="border-t border-white/20 pt-4">
             @csrf
-            <button type="submit" class="text-xs font-bold text-revRed hover:underline cursor-pointer flex items-center gap-1.5">
+            <button type="submit" class="w-full rounded-xl px-3.5 py-2.5 text-left text-xs font-bold text-white/90 hover:bg-white/10 hover:text-white transition cursor-pointer flex items-center gap-1.5">
                 <span>Keluar akun</span>
             </button>
         </form>
@@ -93,8 +93,8 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Pesanan pelanggan</h1>
                     <p class="text-xs sm:text-sm text-neutral-500 mt-1">Seluruh pemesanan wajib melalui website resmi REVPICTURES. Buka detail pesanan untuk ceklis dokumen & verifikasi pelunasan.</p>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span class="px-3.5 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-bold">Khusus Booking Website</span>
+                <div class="flex shrink-0 items-center gap-2">
+                    <span class="whitespace-nowrap px-3.5 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-bold">Khusus Booking Website</span>
                 </div>
             </div>
 
@@ -368,7 +368,7 @@
             <div id="admin-stock-catalog" class="space-y-8">
                 @foreach($stockGroupedByCategory as $catName => $catProducts)
                     @php
-                        $catTotalUnits = $catProducts->sum(fn($p) => $p->units->count());
+                        $catTotalUnits = $catProducts->sum(fn($p) => $p->units->where('condition_status', '!=', 'retired')->count());
                         $catRentedUnits = $catProducts->sum(fn($p) => $p->units->whereIn('id', $rentedUnitIds ?? collect())->count());
                         $catMaintUnits = $catProducts->sum(fn($p) => $p->units->whereIn('condition_status', ['maintenance', 'damaged'])->count());
                         $catReadyUnits = $catProducts->sum(fn($p) => max(0, $p->units->where('condition_status', 'available')->count() - $p->units->whereIn('id', $rentedUnitIds ?? collect())->count()));
@@ -410,7 +410,8 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             @foreach($catProducts as $sp)
                                 @php
-                                    $totalUnits = $sp->units->count();
+                                    $totalUnits = $sp->units->where('condition_status', '!=', 'retired')->count();
+                                    $physicalUnitCount = $sp->units->count();
                                     $rentedCount = $sp->units->whereIn('id', $rentedUnitIds ?? collect())->count();
                                     $maintCount = $sp->units->whereIn('condition_status', ['maintenance', 'damaged'])->count();
                                     $availCount = max(0, $sp->units->where('condition_status', 'available')->count() - $rentedCount);
@@ -423,6 +424,13 @@
                                     $allUnitCodes = $sortedUnits->pluck('unit_code')->implode(' ');
                                     $parentCat = $sp->category?->parent?->name ?? $sp->category?->name ?? 'Lainnya';
                                     $subCat = $sp->category?->name ?? '-';
+                                    $adjustUnitData = $sp->units->map(fn($unit) => [
+                                        'id' => $unit->id,
+                                        'unit_code' => $unit->unit_code,
+                                        'serial_number' => $unit->serial_number,
+                                        'condition_status' => $unit->condition_status,
+                                        'blocked' => ($activeAllocationUnitIds ?? collect())->contains($unit->id),
+                                    ])->values()->all();
                                 @endphp
                                 <div
                                     class="admin-stock-card bg-white rounded-2xl border border-revBorder hover:border-neutral-400 p-3.5 flex flex-col justify-between transition duration-200 shadow-2xs hover:shadow-md group"
@@ -435,26 +443,28 @@
                                 >
                                     <div>
                                         <!-- Gambar Produk + Badge Status & Sub-Kategori -->
-                                        <div class="aspect-4/3 rounded-xl bg-neutral-100 flex items-center justify-center relative overflow-hidden mb-3">
-                                            <span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-revRed text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
-                                                {{ $subCat }}
-                                            </span>
-                                            @if($availCount === 0)
-                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-revRed text-white">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-                                                    Habis (0 Unit)
+                                        <div class="aspect-video rounded-xl bg-neutral-100 flex items-center justify-center relative overflow-hidden mb-3">
+                                            <div class="absolute top-2 inset-x-2 z-10 flex items-center gap-2">
+                                                <span class="min-w-0 flex-1 truncate px-2 py-0.5 rounded bg-revRed text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                                                    {{ $subCat }}
                                                 </span>
-                                            @elseif($availCount === 1)
-                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                                    Stok 1 Unit
-                                                </span>
-                                            @else
-                                                <span class="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                    Ready ({{ $availCount }} Unit)
-                                                </span>
-                                            @endif
+                                                @if($availCount === 0)
+                                                    <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-revRed text-white">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                                                        Habis (0 Unit)
+                                                    </span>
+                                                @elseif($availCount === 1)
+                                                    <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                        Stok 1 Unit
+                                                    </span>
+                                                @else
+                                                    <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-xs inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                        Ready ({{ $availCount }} Unit)
+                                                    </span>
+                                                @endif
+                                            </div>
                                             <img
                                                 src="{{ $sp->imageUrl(420) }}"
                                                 alt="{{ $sp->name }}"
@@ -494,36 +504,6 @@
                                             </div>
                                         </div>
 
-                                        <!-- Pelacakan Kode Unit Fisik -->
-                                        @if($sortedUnits->isNotEmpty())
-                                            <div class="mt-2.5 flex flex-wrap gap-1">
-                                                @foreach($sortedUnits->take(4) as $u)
-                                                    @php
-                                                        $uIsRented = ($rentedUnitIds ?? collect())->contains($u->id);
-                                                        $uBadgeClass = $uIsRented
-                                                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                                            : (in_array($u->condition_status, ['maintenance', 'damaged'], true)
-                                                                ? 'bg-rose-50 text-revRed border-rose-200'
-                                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200');
-                                                        $uDotClass = $uIsRented
-                                                            ? 'bg-indigo-500'
-                                                            : (in_array($u->condition_status, ['maintenance', 'damaged'], true)
-                                                                ? 'bg-revRed'
-                                                                : 'bg-emerald-500');
-                                                        $uTitle = $uIsRented ? 'Sedang Disewa' : ucfirst($u->condition_status);
-                                                    @endphp
-                                                    <span title="{{ $u->unit_code }} — {{ $uTitle }}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold {{ $uBadgeClass }}">
-                                                        <span class="w-1.5 h-1.5 rounded-full {{ $uDotClass }}"></span>
-                                                        {{ $u->unit_code }}
-                                                    </span>
-                                                @endforeach
-                                                @if($sortedUnits->count() > 4)
-                                                    <span class="px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-500 text-[9px] font-bold">
-                                                        +{{ $sortedUnits->count() - 4 }} lagi
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        @endif
                                     </div>
 
                                     <!-- Footer Tarif & Aksi Atur Stok -->
@@ -542,7 +522,7 @@
                                         </div>
                                         <button
                                             type="button"
-                                            onclick="selectStockProductForAdjust({{ $sp->id }}, @js($sp->name), @js($firstCode), @js($subCat), {{ $totalUnits }}, {{ $availCount }}, {{ $rentedCount }}, {{ $maintCount }})"
+                                            onclick="selectStockProductForAdjust({{ $sp->id }}, @js($sp->name), @js($firstCode), @js($subCat), {{ $totalUnits }}, {{ $availCount }}, {{ $rentedCount }}, {{ $maintCount }}, {{ $physicalUnitCount }}, @js($adjustUnitData))"
                                             class="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-revRed text-white text-[11px] font-bold transition shadow-2xs cursor-pointer"
                                         >
                                             Atur stok &rarr;
@@ -564,24 +544,75 @@
                 </div>
             </div>
 
-            <!-- Penyesuaian Stok Drawer Card -->
+            <!-- Penyesuaian Stok Modal -->
             @php
                 $firstStockItem = $stockProducts->first();
-                $firstItemTotal = $firstStockItem ? $firstStockItem->units->count() : 0;
+                $firstItemTotal = $firstStockItem
+                    ? $firstStockItem->units->where('condition_status', '!=', 'retired')->count()
+                    : 0;
+                $firstItemRented = $firstStockItem
+                    ? $firstStockItem->units->whereIn('id', $rentedUnitIds ?? collect())->count()
+                    : 0;
+                $firstItemAvail = $firstStockItem
+                    ? max(0, $firstStockItem->units->where('condition_status', 'available')->count() - $firstItemRented)
+                    : 0;
+                $firstItemMaint = $firstStockItem
+                    ? $firstStockItem->units->whereIn('condition_status', ['maintenance', 'damaged'])->count()
+                    : 0;
                 $firstItemCode = $firstStockItem?->units->sortBy('unit_code')->first()?->unit_code ?? '-';
                 $firstItemCat = $firstStockItem?->category?->name ?? '-';
+                $firstItemPhysicalUnitCount = $firstStockItem?->units->count() ?? 0;
+                $firstItemUnitData = $firstStockItem
+                    ? $firstStockItem->units->map(fn($unit) => [
+                        'id' => $unit->id,
+                        'unit_code' => $unit->unit_code,
+                        'serial_number' => $unit->serial_number,
+                        'condition_status' => $unit->condition_status,
+                        'blocked' => ($activeAllocationUnitIds ?? collect())->contains($unit->id),
+                    ])->values()->all()
+                    : [];
             @endphp
-            <form action="{{ route('admin.stock.adjust') }}" method="POST" id="stock-adjust-drawer" class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-6">
+            <style>
+                #stock-adjust-modal {
+                    position: fixed;
+                    inset: 0;
+                    place-items: center;
+                    width: 100vw;
+                    height: 100vh;
+                    max-width: none;
+                    max-height: none;
+                    margin: 0;
+                    border: 0;
+                    padding: 1rem;
+                    background: transparent;
+                }
+
+                #stock-adjust-modal:not([open]) {
+                    display: none;
+                }
+
+                #stock-adjust-modal[open] {
+                    display: grid;
+                }
+            </style>
+            <dialog id="stock-adjust-modal" aria-labelledby="stock-adjust-title" class="backdrop:bg-neutral-950/60">
+                <form action="{{ route('admin.stock.adjust') }}" method="POST" id="stock-adjust-form" class="max-h-[90vh] w-full max-w-4xl space-y-6 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl sm:p-6">
                 @csrf
                 <input type="hidden" name="product_id" id="adj-product-id" value="{{ $firstStockItem->id ?? '' }}">
                 <input type="hidden" name="adjust_type" id="adj-type-input" value="add">
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
                     <div class="flex items-center gap-3">
-                        <h2 class="text-base sm:text-lg font-extrabold text-neutral-900 font-heading">Penyesuaian stok fisik</h2>
-                        <span class="px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Tersambung Database</span>
+                        <h2 id="stock-adjust-title" class="text-base sm:text-lg font-extrabold text-neutral-900 font-heading">Penyesuaian stok fisik</h2>
+                        <span class="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[10px] font-semibold text-neutral-500">
+                            SKU <code id="adj-product-sku" class="font-mono font-bold text-neutral-800">{{ $firstItemCode }}</code>
+                        </span>
                     </div>
-                    <span class="text-xs text-neutral-400">Klik <strong>Atur stok</strong> pada kartu produk di atas untuk memilih produk</span>
+                    <button type="button" onclick="closeStockAdjustModal()" aria-label="Tutup penyesuaian stok" class="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-revRed">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -592,13 +623,13 @@
                             </div>
                             <div>
                                 <p id="adj-product-name" class="text-sm font-bold text-neutral-900">{{ $firstStockItem->name ?? '-' }}</p>
-                                <p id="adj-product-meta" class="text-xs text-neutral-400 font-mono">{{ $firstItemCode }} &bull; {{ $firstItemCat }}</p>
+                                <p id="adj-product-meta" class="text-xs text-neutral-400">{{ $firstItemCat }}</p>
                             </div>
                         </div>
                         <div class="pt-2 text-xs text-neutral-600 space-y-1">
                             <p class="font-bold text-neutral-800">Stok saat ini</p>
-                            <p>Total <strong id="adj-cur-total" class="text-neutral-900">{{ $firstItemTotal }}</strong> &bull; Tersedia <strong id="adj-cur-avail" class="text-revRed">{{ $firstItemTotal }}</strong> &bull; Disewa <strong id="adj-cur-rented" class="text-neutral-900">0</strong></p>
-                            <p id="adj-cur-maint" class="text-neutral-400 text-[11px]">Perawatan 0 unit</p>
+                            <p>Total <strong id="adj-cur-total" class="text-neutral-900">{{ $firstItemTotal }}</strong> &bull; Tersedia <strong id="adj-cur-avail" class="text-revRed">{{ $firstItemAvail }}</strong> &bull; Disewa <strong id="adj-cur-rented" class="text-neutral-900">{{ $firstItemRented }}</strong></p>
+                            <p id="adj-cur-maint" class="text-neutral-400 text-[11px]">Perawatan {{ $firstItemMaint }} unit</p>
                         </div>
                     </div>
 
@@ -611,18 +642,65 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Jumlah unit</label>
-                            <div class="flex items-center gap-3">
-                                <button type="button" onclick="changeQty(-1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&minus;</button>
-                                <input type="number" name="quantity" id="adj-qty" value="1" min="1" max="50" required oninput="syncAdjustPreview()" class="w-16 text-center py-1.5 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-900">
-                                <button type="button" onclick="changeQty(1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&plus;</button>
+                        <div id="adj-add-mode-controls">
+                            <label for="adj-add-mode" class="block text-xs font-semibold text-neutral-600 mb-1.5">Seri yang akan ditambahkan</label>
+                            <select id="adj-add-mode" onchange="setAddMode(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-900">
+                                <option value="existing">Aktifkan unit existing</option>
+                                <option value="new">Tambah unit fisik baru</option>
+                            </select>
+                            <input type="hidden" name="add_mode" id="adj-add-mode-input" value="existing">
+                        </div>
+
+                        <div id="adj-add-existing-panel" class="space-y-2">
+                            <p class="text-[10px] leading-4 text-neutral-500">Pilih unit perawatan/rusak yang akan diaktifkan kembali. Bisa pilih beberapa seri sekaligus.</p>
+                            <details class="rounded-xl border border-neutral-200 bg-white">
+                                <summary class="cursor-pointer list-none px-3 py-2.5 text-xs font-semibold text-neutral-700">
+                                    Pilih seri unit <span id="adj-add-existing-count" class="ml-1 text-[10px] text-neutral-400">0 dipilih</span>
+                                </summary>
+                                <div id="adj-add-existing-list" class="max-h-48 space-y-2 overflow-y-auto border-t border-neutral-100 p-2"></div>
+                            </details>
+                        </div>
+
+                        <div id="adj-add-unit-panel" class="hidden space-y-3">
+                            <div>
+                                <label for="adj-qty" class="block text-xs font-semibold text-neutral-600 mb-1.5">Jumlah unit baru</label>
+                                <div class="flex items-center gap-3">
+                                    <button type="button" onclick="changeQty(-1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&minus;</button>
+                                    <input type="number" name="quantity" id="adj-qty" value="1" min="1" max="50" required oninput="renderAdditionRows()" class="w-16 text-center py-1.5 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-900">
+                                    <button type="button" onclick="changeQty(1)" class="w-9 h-9 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-bold flex items-center justify-center text-sm cursor-pointer">&plus;</button>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="block text-xs font-semibold text-neutral-600 mb-1.5">Detail unit baru</p>
+                                <div id="adj-add-unit-list" class="max-h-56 space-y-2 overflow-y-auto pr-1"></div>
                             </div>
                         </div>
 
+                        <div id="adj-remove-unit-panel" class="hidden space-y-2">
+                            <div>
+                                <p class="block text-xs font-semibold text-neutral-600">Pilih seri unit yang akan dikurangi</p>
+                                <p class="mt-1 text-[10px] leading-4 text-neutral-500">Unit tersedia atau perawatan bisa dipilih. Unit yang disewa atau dipesan akan dikunci.</p>
+                            </div>
+                            <details class="rounded-xl border border-neutral-200 bg-white">
+                                <summary class="cursor-pointer list-none px-3 py-2.5 text-xs font-semibold text-neutral-700">
+                                    Pilih seri unit <span id="adj-remove-unit-count" class="ml-1 text-[10px] text-neutral-400">0 dipilih</span>
+                                </summary>
+                                <div id="adj-remove-unit-list" class="max-h-48 space-y-2 overflow-y-auto border-t border-neutral-100 p-2"></div>
+                            </details>
+                        </div>
+
                         <div>
-                            <label class="block text-xs font-semibold text-neutral-600 mb-1.5">Alasan penyesuaian *</label>
-                            <input type="text" name="reason" required minlength="3" value="Pembelian unit baru" placeholder="Contoh: Pembelian unit baru / Unit dijual / Afkir" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400">
+                            <label for="adj-reason" class="block text-xs font-semibold text-neutral-600 mb-1.5">Alasan penyesuaian *</label>
+                            <select id="adj-reason" name="reason" required onchange="syncAdjustPreview()" class="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-900">
+                                <option value="Pembelian unit baru">Pembelian unit baru</option>
+                                <option value="Penambahan dari stok lama / stock opname">Penambahan dari stok lama / stock opname</option>
+                                <option value="Pengembalian dari servis eksternal">Pengembalian dari servis eksternal</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="adj-additional-notes" class="block text-xs font-semibold text-neutral-600 mb-1.5">Catatan tambahan <span class="font-normal text-neutral-400">(opsional)</span></label>
+                            <textarea id="adj-additional-notes" name="additional_notes" rows="2" maxlength="1000" placeholder="Nomor nota atau kronologi kondisi unit" class="w-full resize-y px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400"></textarea>
                         </div>
                     </div>
 
@@ -635,7 +713,13 @@
                             </div>
                             <div class="flex items-center justify-between text-neutral-700">
                                 <span>Tersedia</span>
-                                <span id="adj-preview-avail" class="font-bold text-revRed">{{ $firstItemTotal }} &rarr; <strong class="text-revRed font-black">{{ $firstItemTotal + 1 }}</strong></span>
+                                <span id="adj-preview-avail" class="font-bold text-revRed">{{ $firstItemAvail }} &rarr; <strong class="text-revRed font-black">{{ $firstItemAvail + 1 }}</strong></span>
+                            </div>
+                            <div class="border-t border-neutral-200 pt-2">
+                                <p class="text-neutral-600">Kode unit yang berubah</p>
+                                <ul id="adj-preview-unit-codes" class="mt-1 max-h-28 space-y-1 overflow-y-auto text-[10px] font-mono text-neutral-800">
+                                    <li class="text-neutral-400">Detail unit akan tampil di sini.</li>
+                                </ul>
                             </div>
                         </div>
                         <div class="flex items-center justify-end gap-3 pt-2">
@@ -643,7 +727,8 @@
                         </div>
                     </div>
                 </div>
-            </form>
+                </form>
+            </dialog>
         </section>
 
         <!-- ========================================== -->
@@ -656,7 +741,6 @@
                     <div>
                         <h2 class="text-base font-extrabold text-neutral-900 flex items-center gap-2">
                             <span>Tagihan Sisa Pelunasan Kasir (Sisa 40% dari DP 60%)</span>
-                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-mono">SQL View: v_pending_settlement_rentals</span>
                         </h2>
                         <p class="text-xs text-neutral-500 mt-0.5">Daftar pelanggan yang telah membayar Booking Fee (DP 60%) secara online dan wajib melunasi sisa 40% langsung di kasir sebelum serah terima alat.</p>
                     </div>
@@ -842,9 +926,9 @@
                                         </td>
                                         <td class="py-2.5 px-3 text-center">
                                             @if($done->damaged_count > 0)
-                                                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-revRed text-[10px] font-bold">{{ $done->damaged_count }} Unit Rusak</span>
+                                                <span class="whitespace-nowrap px-2 py-0.5 rounded-full bg-rose-100 text-revRed text-[10px] font-bold">{{ $done->damaged_count }} Unit Rusak</span>
                                             @else
-                                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Semua Bagus</span>
+                                                <span class="whitespace-nowrap px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Semua Bagus</span>
                                             @endif
                                         </td>
                                         @php
@@ -964,10 +1048,6 @@
                     <div class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
                         <h2 class="text-sm font-bold text-neutral-900 font-heading">Pilih dokumen</h2>
                         <div class="space-y-2 text-xs">
-                            <label class="p-3.5 rounded-xl border border-neutral-200 flex items-center justify-between cursor-pointer hover:bg-neutral-50">
-                                <div><p class="font-bold text-neutral-900">Struk thermal 58 mm</p><p class="text-[11px] text-neutral-400">Printer kasir &bull; Kertas gulung</p></div>
-                                <input type="radio" name="print_doc_choice" value="58" onchange="updatePrintDoc(this.value)" class="text-revRed focus:ring-revRed">
-                            </label>
                             <label class="p-3.5 rounded-xl border border-red-200 bg-red-50/40 flex items-center justify-between cursor-pointer">
                                 <div><p class="font-bold text-revRed">Struk thermal 80 mm</p><p class="text-[11px] text-neutral-500">Printer kasir &bull; Kertas gulung</p></div>
                                 <input type="radio" name="print_doc_choice" value="80" checked onchange="updatePrintDoc(this.value)" class="text-revRed focus:ring-revRed">
@@ -1080,11 +1160,6 @@
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Pengusulan blacklist pelanggan</h1>
                 <p class="text-xs sm:text-sm text-neutral-500 mt-1">Ajukan sanksi dengan dasar transaksi dan kronologi nyata. Keputusan persetujuan akhir berada di tangan Owner.</p>
-            </div>
-
-            <!-- Warning Notice Banner -->
-            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                <span class="font-bold">Admin hanya mengajukan, bukan menyetujui blacklist.</span> Pengajuan baru berstatus <strong>Pending Owner</strong>. Pemblokiran booking baru berlaku otomatis setelah disetujui Owner via prosedur <code class="font-mono">sp_verify_customer_blacklist</code>.
             </div>
 
             <!-- Form Pengajuan Baru ke customer_blacklists -->
@@ -1221,7 +1296,6 @@
             <div class="flex items-center justify-between mb-2">
                 <div>
                     <h2 class="text-lg font-bold text-revText font-heading">Perakitan & Manajemen Paket Bundling Multi-Alat</h2>
-                    <p class="text-xs text-neutral-500">Kalkulasi ketersediaan stok riil ditarik dari View <code class="bg-neutral-100 text-revRed px-1.5 py-0.5 rounded text-[11px]">v_package_stock_availability</code></p>
                 </div>
             </div>
 
@@ -1275,7 +1349,7 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-revRed font-heading tracking-tight">Agenda Operasional Kasir (Hari Ini)</h1>
                     <p class="text-xs sm:text-sm text-neutral-500 mt-1">Rincian jadwal keluar-masuk unit peralatan pada hari ini ({{ now()->format('d M Y') }}) beserta ringkasan log aktivitas terbaru.</p>
                 </div>
-                <button type="button" onclick="switchAdminTab('logs')" class="px-4 py-2 rounded-full bg-neutral-900 hover:bg-revRed text-white text-xs font-bold transition cursor-pointer self-start sm:self-auto">
+                <button type="button" onclick="switchAdminTab('logs')" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-neutral-900 hover:bg-revRed text-white text-xs font-bold transition cursor-pointer self-start sm:self-auto">
                     Buka Log Aktivitas Lengkap &rarr;
                 </button>
             </div>
@@ -1571,35 +1645,307 @@
 
 <script>
     function switchAdminTab(tabName) {
+        const targetPane = document.getElementById('tab-' + tabName);
+        const targetBtn = document.getElementById('nav-btn-' + tabName);
+        if (!targetPane || !targetBtn) return;
+
         document.querySelectorAll('.admin-tab-pane').forEach(p => p.classList.add('hidden'));
         document.querySelectorAll('.admin-nav-btn').forEach(b => {
-            b.classList.remove('bg-red-50', 'text-revRed', 'font-bold');
-            b.classList.add('text-neutral-700', 'font-semibold');
+            b.classList.remove('bg-white', 'text-revRed', 'font-bold', 'shadow-sm');
+            b.classList.add('text-white/90', 'font-semibold', 'hover:text-white', 'hover:bg-white/10');
         });
 
-        const targetPane = document.getElementById('tab-' + tabName);
-        if (targetPane) {
-            targetPane.classList.remove('hidden');
-        }
+        targetPane.classList.remove('hidden');
+        targetBtn.classList.remove('text-white/90', 'font-semibold', 'hover:text-white', 'hover:bg-white/10');
+        targetBtn.classList.add('bg-white', 'text-revRed', 'font-bold', 'shadow-sm');
 
-        const targetBtn = document.getElementById('nav-btn-' + tabName);
-        if (targetBtn) {
-            targetBtn.classList.remove('text-neutral-700', 'font-semibold');
-            targetBtn.classList.add('bg-red-50', 'text-revRed', 'font-bold');
-        }
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.set('tab', tabName);
+        window.history.replaceState(null, '', currentUrl);
     }
 
     let currentQty = 1;
     let currentAdjType = 'add';
-    let selectedAdjBaseTotal = {{ $firstItemTotal ?? 0 }};
-    let selectedAdjBaseAvail = {{ $firstItemTotal ?? 0 }};
+    let selectedAdjProductId = @js($firstStockItem?->id);
+    let selectedAdjSku = @js($firstItemCode);
+    let selectedAdjPhysicalUnitCount = {{ $firstItemPhysicalUnitCount }};
+    let selectedAdjUnits = @js($firstItemUnitData);
+    let selectedAdjBaseTotal = {{ $firstItemTotal }};
+    let selectedAdjBaseAvail = {{ $firstItemAvail }};
+    let currentAddMode = selectedAdjUnits.some(unit =>
+        ['maintenance', 'damaged'].includes(unit.condition_status) && !unit.blocked
+    ) ? 'existing' : 'new';
+
+    function renderAdditionRows() {
+        const qtyInput = document.getElementById('adj-qty');
+        const unitList = document.getElementById('adj-add-unit-list');
+        if (!qtyInput || !unitList) return;
+
+        currentQty = Math.min(50, Math.max(1, parseInt(qtyInput.value || '1', 10) || 1));
+        qtyInput.value = currentQty;
+        unitList.replaceChildren();
+
+        const usedCodes = new Set(selectedAdjUnits.map(unit => unit.unit_code));
+        let baseCode = selectedAdjSku && selectedAdjSku !== '-'
+            ? selectedAdjSku
+            : `UNIT-${selectedAdjProductId || 'PRODUCT'}`;
+        let firstSequence = selectedAdjPhysicalUnitCount + 1;
+        const numberedCodes = selectedAdjUnits.map(unit => unit.unit_code.match(/^(.*)-(\d+)$/));
+        const sharedPrefix = numberedCodes[0]?.[1];
+
+        if (numberedCodes.length > 1 && sharedPrefix && numberedCodes.every(match => match && match[1] === sharedPrefix)) {
+            baseCode = sharedPrefix;
+            firstSequence = Math.max(...numberedCodes.map(match => Number(match[2]))) + 1;
+        }
+
+        for (let index = 0; index < currentQty; index++) {
+            let sequence = firstSequence + index;
+            let suffix = String(sequence).padStart(2, '0');
+            let unitCode = `${baseCode.slice(0, 50 - suffix.length - 1)}-${suffix}`;
+
+            while (usedCodes.has(unitCode)) {
+                sequence++;
+                suffix = String(sequence).padStart(2, '0');
+                unitCode = `${baseCode.slice(0, 50 - suffix.length - 1)}-${suffix}`;
+            }
+            usedCodes.add(unitCode);
+
+            const row = document.createElement('div');
+            row.className = 'rounded-xl border border-neutral-200 bg-white p-2.5 space-y-2';
+
+            const codeLabel = document.createElement('label');
+            codeLabel.className = 'block text-[10px] font-semibold text-neutral-500';
+            codeLabel.textContent = `Kode unit ${index + 1}`;
+
+            const codeInput = document.createElement('input');
+            codeInput.type = 'text';
+            codeInput.name = `units[${index}][unit_code]`;
+            codeInput.maxLength = 50;
+            codeInput.required = currentAdjType === 'add' && currentAddMode === 'new';
+            codeInput.disabled = currentAdjType !== 'add' || currentAddMode !== 'new';
+            codeInput.value = unitCode;
+            codeInput.className = 'mt-1 w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-[11px] font-mono text-neutral-900';
+            codeLabel.append(codeInput);
+
+            const serialLabel = document.createElement('label');
+            serialLabel.className = 'block text-[10px] font-semibold text-neutral-500';
+            serialLabel.textContent = 'Serial number (opsional)';
+
+            const serialInput = document.createElement('input');
+            serialInput.type = 'text';
+            serialInput.name = `units[${index}][serial_number]`;
+            serialInput.maxLength = 100;
+            serialInput.disabled = currentAdjType !== 'add' || currentAddMode !== 'new';
+            serialInput.placeholder = 'Isi jika tersedia';
+            serialInput.className = 'mt-1 w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-[11px] text-neutral-900';
+            serialLabel.append(serialInput);
+
+            const conditionLabel = document.createElement('label');
+            conditionLabel.className = 'block text-[10px] font-semibold text-neutral-500';
+            conditionLabel.textContent = 'Kondisi awal';
+
+            const conditionSelect = document.createElement('select');
+            conditionSelect.name = `units[${index}][condition_status]`;
+            conditionSelect.required = currentAdjType === 'add' && currentAddMode === 'new';
+            conditionSelect.disabled = currentAdjType !== 'add' || currentAddMode !== 'new';
+            conditionSelect.className = 'mt-1 w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] text-neutral-900';
+            [
+                ['available', 'Baik / Ready'],
+                ['maintenance', 'Perawatan'],
+                ['damaged', 'Rusak'],
+            ].forEach(([value, label]) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = label;
+                conditionSelect.append(option);
+            });
+            conditionLabel.append(conditionSelect);
+
+            row.append(codeLabel, serialLabel, conditionLabel);
+            unitList.append(row);
+        }
+
+        syncAdjustPreview();
+    }
+
+    function renderExistingUnitChoices() {
+        const unitList = document.getElementById('adj-add-existing-list');
+        if (!unitList) return;
+
+        unitList.replaceChildren();
+        const candidates = selectedAdjUnits.filter(unit =>
+            ['maintenance', 'damaged'].includes(unit.condition_status)
+        );
+
+        if (candidates.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'p-2 text-center text-[10px] text-neutral-500';
+            emptyMessage.textContent = 'Tidak ada unit perawatan/rusak yang bisa diaktifkan. Pilih tambah unit fisik baru.';
+            unitList.append(emptyMessage);
+            syncAdjustPreview();
+            return;
+        }
+
+        candidates.forEach(unit => {
+            const label = document.createElement('label');
+            label.className = `flex items-start gap-2 rounded-lg border p-2 text-[10px] ${
+                unit.blocked ? 'cursor-not-allowed border-neutral-200 bg-neutral-100 opacity-60' : 'cursor-pointer border-neutral-200 bg-white hover:border-revRed'
+            }`;
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'unit_ids[]';
+            checkbox.value = unit.id;
+            checkbox.disabled = currentAdjType !== 'add' || currentAddMode !== 'existing' || Boolean(unit.blocked);
+            checkbox.className = 'mt-0.5 accent-red-600';
+
+            const details = document.createElement('span');
+            details.className = 'min-w-0 flex-1';
+
+            const code = document.createElement('span');
+            code.className = 'block break-all font-mono font-bold text-neutral-800';
+            code.textContent = unit.unit_code;
+
+            const serial = document.createElement('span');
+            serial.className = 'mt-0.5 block break-all text-neutral-500';
+            serial.textContent = `Serial: ${unit.serial_number || 'Belum dicatat'}`;
+
+            const status = document.createElement('span');
+            status.className = 'mt-1 inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-[9px] font-semibold text-neutral-600';
+            status.textContent = unit.blocked
+                ? 'Sedang disewa / dipesan'
+                : unit.condition_status === 'maintenance' ? 'Perawatan' : 'Rusak';
+
+            details.append(code, serial, status);
+            label.append(checkbox, details);
+            unitList.append(label);
+        });
+
+        syncAdjustPreview();
+    }
+
+    function renderRemoveUnitChoices() {
+        const unitList = document.getElementById('adj-remove-unit-list');
+        if (!unitList) return;
+
+        unitList.replaceChildren();
+        const candidates = selectedAdjUnits.filter(unit =>
+            ['available', 'maintenance'].includes(unit.condition_status)
+        );
+
+        if (candidates.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'rounded-xl border border-dashed border-neutral-300 p-3 text-center text-[10px] text-neutral-500';
+            emptyMessage.textContent = 'Tidak ada unit tersedia atau perawatan untuk produk ini.';
+            unitList.append(emptyMessage);
+            syncAdjustPreview();
+            return;
+        }
+
+        candidates.forEach(unit => {
+            const label = document.createElement('label');
+            label.className = `flex items-start gap-2 rounded-xl border p-2.5 text-[10px] ${
+                unit.blocked ? 'cursor-not-allowed border-neutral-200 bg-neutral-100 opacity-60' : 'cursor-pointer border-neutral-200 bg-white hover:border-revRed'
+            }`;
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'unit_ids[]';
+            checkbox.value = unit.id;
+            checkbox.disabled = currentAdjType !== 'sub' || Boolean(unit.blocked);
+            checkbox.className = 'mt-0.5 accent-red-600';
+
+            const details = document.createElement('span');
+            details.className = 'min-w-0 flex-1';
+
+            const code = document.createElement('span');
+            code.className = 'block break-all font-mono font-bold text-neutral-800';
+            code.textContent = unit.unit_code;
+
+            const serial = document.createElement('span');
+            serial.className = 'mt-0.5 block break-all text-neutral-500';
+            serial.textContent = `Serial: ${unit.serial_number || 'Belum dicatat'}`;
+
+            const status = document.createElement('span');
+            status.className = 'mt-1 inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-[9px] font-semibold text-neutral-600';
+            status.textContent = unit.blocked
+                ? 'Sedang disewa / dipesan'
+                : unit.condition_status === 'available' ? 'Tersedia' : 'Perawatan';
+
+            details.append(code, serial, status);
+            label.append(checkbox, details);
+            unitList.append(label);
+        });
+
+        syncAdjustPreview();
+    }
+
+    function updateAdjustmentReasonOptions() {
+        const reasonSelect = document.getElementById('adj-reason');
+        if (!reasonSelect) return;
+
+        const options = currentAdjType === 'add'
+            ? currentAddMode === 'existing'
+                ? [
+                    'Penambahan dari stok lama / stock opname',
+                    'Pengembalian dari servis eksternal',
+                ]
+                : [
+                    'Pembelian unit baru',
+                    'Penambahan dari stok lama / stock opname',
+                    'Pengembalian dari servis eksternal',
+                ]
+            : [
+                'Unit rusak / masuk perawatan',
+                'Unit hilang',
+                'Unit dijual / afkir',
+                'Koreksi selisih stock opname',
+            ];
+
+        reasonSelect.replaceChildren();
+        options.forEach(reason => {
+            const option = document.createElement('option');
+            option.value = reason;
+            option.textContent = reason;
+            reasonSelect.append(option);
+        });
+    }
 
     function syncAdjustPreview() {
-        const qtyInput = document.getElementById('adj-qty');
-        currentQty = Math.max(1, parseInt(qtyInput?.value || '1', 10));
-        const delta = currentAdjType === 'add' ? currentQty : -currentQty;
-        const nextTotal = Math.max(0, selectedAdjBaseTotal + delta);
-        const nextAvail = Math.max(0, selectedAdjBaseAvail + delta);
+        const reason = document.getElementById('adj-reason')?.value || '';
+        const addRows = [...document.querySelectorAll('#adj-add-unit-list > div')];
+        const selectedExistingCheckboxes = [...document.querySelectorAll('#adj-add-existing-list input[name="unit_ids[]"]:checked')];
+        const selectedExistingUnits = selectedExistingCheckboxes
+            .map(checkbox => selectedAdjUnits.find(unit => String(unit.id) === checkbox.value))
+            .filter(Boolean);
+        const selectedCheckboxes = [...document.querySelectorAll('#adj-remove-unit-list input[name="unit_ids[]"]:checked')];
+        const selectedUnits = selectedCheckboxes
+            .map(checkbox => selectedAdjUnits.find(unit => String(unit.id) === checkbox.value))
+            .filter(Boolean);
+
+        let nextTotal = selectedAdjBaseTotal;
+        let nextAvail = selectedAdjBaseAvail;
+        let changedUnits = [];
+
+        if (currentAdjType === 'add' && currentAddMode === 'existing') {
+            nextAvail += selectedExistingUnits.length;
+            changedUnits = selectedExistingUnits;
+        } else if (currentAdjType === 'add') {
+            const newUnits = addRows.map(row => ({
+                unit_code: row.querySelector('input[name$="[unit_code]"]')?.value.trim() || '',
+                serial_number: row.querySelector('input[name$="[serial_number]"]')?.value.trim() || '',
+                condition_status: row.querySelector('select[name$="[condition_status]"]')?.value || 'available',
+            }));
+
+            nextTotal += newUnits.length;
+            nextAvail += newUnits.filter(unit => unit.condition_status === 'available').length;
+            changedUnits = newUnits;
+        } else {
+            const retireUnits = reason !== 'Unit rusak / masuk perawatan';
+            if (retireUnits) nextTotal = Math.max(0, nextTotal - selectedUnits.length);
+            nextAvail = Math.max(0, nextAvail - selectedUnits.filter(unit => unit.condition_status === 'available').length);
+            changedUnits = selectedUnits;
+        }
 
         const prevTotalEl = document.getElementById('adj-preview-total');
         const prevAvailEl = document.getElementById('adj-preview-avail');
@@ -1609,22 +1955,71 @@
         if (prevAvailEl) {
             prevAvailEl.innerHTML = `${selectedAdjBaseAvail} &rarr; <strong class="text-revRed font-black">${nextAvail}</strong>`;
         }
+
+        const unitPreview = document.getElementById('adj-preview-unit-codes');
+        if (unitPreview) {
+            unitPreview.replaceChildren();
+            if (changedUnits.length === 0) {
+                const emptyMessage = document.createElement('li');
+                emptyMessage.className = 'text-neutral-400';
+                emptyMessage.textContent = currentAdjType === 'add' ? 'Detail unit akan tampil di sini.' : 'Pilih unit untuk melihat pratinjau.';
+                unitPreview.append(emptyMessage);
+            } else {
+                changedUnits.forEach(unit => {
+                    const item = document.createElement('li');
+                    item.className = 'break-all';
+                    item.textContent = unit.serial_number
+                        ? `${unit.unit_code} · SN ${unit.serial_number}`
+                        : unit.unit_code;
+                    unitPreview.append(item);
+                });
+            }
+        }
+
+        const existingCount = document.getElementById('adj-add-existing-count');
+        if (existingCount) existingCount.textContent = `${selectedExistingUnits.length} dipilih`;
+
+        const selectedCount = document.getElementById('adj-remove-unit-count');
+        if (selectedCount) selectedCount.textContent = `${selectedUnits.length} dipilih`;
     }
 
-    function selectStockProductForAdjust(productId, name, sku, cat, total, avail, rented, maint) {
+    function selectStockProductForAdjust(productId, name, sku, cat, total, avail, rented, maint, physicalUnitCount, unitData) {
         selectedAdjBaseTotal = total;
         selectedAdjBaseAvail = avail;
+        selectedAdjProductId = productId;
+        selectedAdjSku = sku;
+        selectedAdjPhysicalUnitCount = physicalUnitCount;
+        selectedAdjUnits = unitData;
+        currentAddMode = unitData.some(unit =>
+            ['maintenance', 'damaged'].includes(unit.condition_status) && !unit.blocked
+        ) ? 'existing' : 'new';
+
         const pidInput = document.getElementById('adj-product-id');
         if (pidInput) pidInput.value = productId;
         document.getElementById('adj-product-name').innerText = name;
-        document.getElementById('adj-product-meta').innerHTML = `${sku} &bull; ${cat}`;
+        document.getElementById('adj-product-meta').innerText = cat;
+        document.getElementById('adj-product-sku').innerText = sku;
         document.getElementById('adj-cur-total').innerText = total;
         document.getElementById('adj-cur-avail').innerText = avail;
         document.getElementById('adj-cur-rented').innerText = rented;
         document.getElementById('adj-cur-maint').innerText = `Perawatan ${maint} unit`;
+        document.getElementById('adj-qty').value = 1;
+        document.getElementById('adj-add-mode').value = currentAddMode;
+        setAddMode(currentAddMode);
+        renderRemoveUnitChoices();
         syncAdjustPreview();
-        document.getElementById('stock-adjust-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        document.getElementById('stock-adjust-modal')?.showModal();
     }
+
+    function closeStockAdjustModal() {
+        document.getElementById('stock-adjust-modal')?.close();
+    }
+
+    document.getElementById('stock-adjust-modal')?.addEventListener('click', event => {
+        if (event.target === event.currentTarget) {
+            closeStockAdjustModal();
+        }
+    });
 
     function filterAdminOrdersTable() {
         const q = (document.getElementById('admin-order-search')?.value || '').trim().toLowerCase();
@@ -1713,8 +2108,39 @@
     }
 
     function changeQty(delta) {
-        currentQty = Math.max(1, currentQty + delta);
+        currentQty = Math.min(50, Math.max(1, currentQty + delta));
         document.getElementById('adj-qty').value = currentQty;
+        renderAdditionRows();
+    }
+
+    function setAddMode(mode) {
+        if (!['existing', 'new'].includes(mode)) return;
+
+        currentAddMode = mode;
+        const modeSelect = document.getElementById('adj-add-mode');
+        const modeInput = document.getElementById('adj-add-mode-input');
+        if (modeSelect) modeSelect.value = mode;
+        if (modeInput) {
+            modeInput.value = mode;
+            modeInput.disabled = currentAdjType !== 'add';
+        }
+
+        document.getElementById('adj-add-existing-panel')?.classList.toggle('hidden', currentAdjType !== 'add' || mode !== 'existing');
+        document.getElementById('adj-add-unit-panel')?.classList.toggle('hidden', currentAdjType !== 'add' || mode !== 'new');
+        document.querySelectorAll('#adj-add-existing-list input[name="unit_ids[]"]').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+
+        const quantityInput = document.getElementById('adj-qty');
+        if (quantityInput) {
+            quantityInput.required = currentAdjType === 'add' && mode === 'new';
+            quantityInput.disabled = currentAdjType !== 'add' || mode !== 'new';
+        }
+
+        updateAdjustmentReasonOptions();
+        renderAdditionRows();
+        renderExistingUnitChoices();
+        renderRemoveUnitChoices();
         syncAdjustPreview();
     }
 
@@ -1724,15 +2150,49 @@
         if (typeInput) typeInput.value = type;
         const btnAdd = document.getElementById('btn-adj-add');
         const btnSub = document.getElementById('btn-adj-sub');
-        if (type === 'add') {
-            btnAdd.className = 'py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs';
-            btnSub.className = 'py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center';
-        } else {
-            btnSub.className = 'py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs';
-            btnAdd.className = 'py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center';
+        const quantityInput = document.getElementById('adj-qty');
+        const addModeInput = document.getElementById('adj-add-mode-input');
+        const modeSelect = document.getElementById('adj-add-mode');
+        document.getElementById('adj-add-mode-controls')?.classList.toggle('hidden', type !== 'add');
+        document.getElementById('adj-add-existing-panel')?.classList.toggle('hidden', type !== 'add' || currentAddMode !== 'existing');
+        document.getElementById('adj-add-unit-panel')?.classList.toggle('hidden', type !== 'add' || currentAddMode !== 'new');
+        document.getElementById('adj-remove-unit-panel')?.classList.toggle('hidden', type !== 'sub');
+        if (modeSelect) modeSelect.value = currentAddMode;
+        if (addModeInput) {
+            addModeInput.value = currentAddMode;
+            addModeInput.disabled = type !== 'add';
         }
+        if (quantityInput) {
+            quantityInput.required = type === 'add' && currentAddMode === 'new';
+            quantityInput.disabled = type !== 'add' || currentAddMode !== 'new';
+        }
+
+        if (type === 'add') {
+            btnAdd.className = 'py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs cursor-pointer';
+            btnSub.className = 'py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center cursor-pointer';
+        } else {
+            btnSub.className = 'py-2 px-3 rounded-xl bg-revRed text-white text-xs font-bold transition text-center shadow-xs cursor-pointer';
+            btnAdd.className = 'py-2 px-3 rounded-xl border border-neutral-300 hover:border-neutral-400 text-neutral-700 text-xs font-semibold transition text-center cursor-pointer';
+        }
+
+        updateAdjustmentReasonOptions();
+        document.querySelectorAll('#adj-remove-unit-list input[name="unit_ids[]"]').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        document.querySelectorAll('#adj-add-existing-list input[name="unit_ids[]"]').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        renderAdditionRows();
+        renderExistingUnitChoices();
+        renderRemoveUnitChoices();
         syncAdjustPreview();
     }
+
+    document.getElementById('adj-add-unit-list')?.addEventListener('input', syncAdjustPreview);
+    document.getElementById('adj-add-unit-list')?.addEventListener('change', syncAdjustPreview);
+    document.getElementById('adj-add-existing-list')?.addEventListener('change', syncAdjustPreview);
+    document.getElementById('adj-remove-unit-list')?.addEventListener('change', syncAdjustPreview);
+    setAdjustType('add');
 
     let selectedPrintOrderCode = @js($defaultPrintCode);
     let selectedPrintDocType = '80';
