@@ -324,11 +324,18 @@ class AdminDashboardController extends Controller
             ]);
 
             // 3. Simpan Komposisi Item Paket ke package_items (Relasi M:N)
+            // Gabungkan jika ada product_id yang dipilih lebih dari sekali
+            $mergedComponents = [];
             foreach ($validated['components'] as $item) {
+                $compId = (int) $item['product_id'];
+                $mergedComponents[$compId] = ($mergedComponents[$compId] ?? 0) + (int) $item['quantity'];
+            }
+
+            foreach ($mergedComponents as $compProductId => $qty) {
                 DB::table('package_items')->insert([
                     'package_product_id' => $packageId,
-                    'component_product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
+                    'component_product_id' => $compProductId,
+                    'quantity' => $qty,
                 ]);
             }
         });

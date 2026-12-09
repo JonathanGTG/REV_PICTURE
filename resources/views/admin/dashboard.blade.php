@@ -1301,18 +1301,30 @@
 
             <div class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs">
                 <h3 class="text-sm font-bold text-neutral-900 mb-4 flex items-center gap-2"><span>➕</span> Buat Paket Bundling Baru</h3>
+
+                @if ($errors->any())
+                    <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                        <p class="font-bold mb-1">Gagal menyimpan paket bundling:</p>
+                        <ul class="list-disc pl-4 space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <form action="{{ route('admin.packages.store') }}" method="POST" class="space-y-4">
                     @csrf
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-neutral-700 mb-1">Nama Paket Bundling</label>
-                            <input type="text" name="name" required placeholder="Contoh: PAKET SONY FX3 CINEMA KIT" class="w-full text-xs rounded-xl border-revBorder py-2 px-3">
+                            <input type="text" name="name" value="{{ old('name') }}" required placeholder="Contoh: PAKET SONY FX3 CINEMA KIT" class="w-full text-xs rounded-xl border border-revBorder py-2 px-3">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-neutral-700 mb-1">Kategori</label>
-                            <select name="category_id" required class="w-full text-xs rounded-xl border-revBorder py-2 px-3 bg-white">
+                            <select name="category_id" required class="w-full text-xs rounded-xl border border-revBorder py-2 px-3 bg-white">
                                 @foreach($categories as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                    <option value="{{ $cat->id }}" @selected((string) old('category_id') === (string) $cat->id)>{{ $cat->name }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1320,18 +1332,150 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-neutral-700 mb-1">Deskripsi Paket</label>
-                        <textarea name="description" rows="2" required placeholder="Rincian kelebihan paket..." class="w-full text-xs rounded-xl border-revBorder py-2 px-3"></textarea>
+                        <textarea name="description" rows="2" required placeholder="Rincian kelebihan paket..." class="w-full text-xs rounded-xl border border-revBorder py-2 px-3">{{ old('description') }}</textarea>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div><label class="block text-xs font-semibold text-neutral-700 mb-1">Tarif 8 Jam (Rp)</label><input type="number" name="price_8h" required min="0" step="5000" class="w-full text-xs rounded-xl border-revBorder py-2 px-3"></div>
-                        <div><label class="block text-xs font-semibold text-neutral-700 mb-1">Tarif 24 Jam (Rp)</label><input type="number" name="price_24h" required min="0" step="5000" class="w-full text-xs rounded-xl border-revBorder py-2 px-3"></div>
+                        <div>
+                            <label class="block text-xs font-semibold text-neutral-700 mb-1">Tarif 8 Jam (Rp)</label>
+                            <input type="number" name="price_8h" value="{{ old('price_8h') }}" required min="0" step="5000" placeholder="Contoh: 450000" class="w-full text-xs rounded-xl border border-revBorder py-2 px-3">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-neutral-700 mb-1">Tarif 24 Jam (Rp)</label>
+                            <input type="number" name="price_24h" value="{{ old('price_24h') }}" required min="0" step="5000" placeholder="Contoh: 750000" class="w-full text-xs rounded-xl border border-revBorder py-2 px-3">
+                        </div>
+                    </div>
+
+                    <!-- Rincian Komponen Barang dalam Bundle -->
+                    <div class="rounded-xl border border-revBorder bg-neutral-50/70 p-4 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <label class="block text-xs font-bold text-neutral-800">Rincian Komponen Barang dalam Bundle</label>
+                                <p class="text-[11px] text-neutral-500">Pilih alat satuan beserta jumlah unit per 1 set paket. Minimal 1 barang komponen.</p>
+                            </div>
+                            <button type="button" onclick="addPackageComponentRow()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-neutral-900 hover:bg-revRed text-white text-[11px] font-bold transition cursor-pointer shrink-0">
+                                <span>+</span> Tambah Barang
+                            </button>
+                        </div>
+
+                        <div id="package-components-container" class="space-y-2.5">
+                            @php
+                                $oldComponents = old('components', [['product_id' => '', 'quantity' => 1]]);
+                            @endphp
+                            @foreach($oldComponents as $idx => $comp)
+                                <div class="package-component-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-white p-3 rounded-xl border border-revBorder">
+                                    <div class="sm:col-span-8">
+                                        <label class="block text-[10px] font-semibold text-neutral-500 mb-1">Alat / Barang Satuan</label>
+                                        <select name="components[{{ $idx }}][product_id]" required class="w-full text-xs rounded-lg border border-revBorder py-2 px-2.5 bg-white">
+                                            <option value="">-- Pilih Barang Komponen --</option>
+                                            @foreach($standaloneProducts as $prod)
+                                                <option value="{{ $prod->id }}" @selected((string) ($comp['product_id'] ?? '') === (string) $prod->id)>
+                                                    {{ $prod->name }}{{ $prod->brand ? ' (' . $prod->brand . ')' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[10px] font-semibold text-neutral-500 mb-1">Qty / Set</label>
+                                        <input type="number" name="components[{{ $idx }}][quantity]" value="{{ $comp['quantity'] ?? 1 }}" required min="1" class="w-full text-xs rounded-lg border border-revBorder py-2 px-2.5">
+                                    </div>
+                                    <div class="sm:col-span-2 flex sm:justify-end sm:pt-4">
+                                        <button type="button" onclick="removePackageComponentRow(this)" class="w-full sm:w-auto px-3 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold transition cursor-pointer">
+                                            Hapus
+                                        </button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <template id="package-component-row-template">
+                            <div class="package-component-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-white p-3 rounded-xl border border-revBorder">
+                                <div class="sm:col-span-8">
+                                    <label class="block text-[10px] font-semibold text-neutral-500 mb-1">Alat / Barang Satuan</label>
+                                    <select name="components[__INDEX__][product_id]" required class="w-full text-xs rounded-lg border border-revBorder py-2 px-2.5 bg-white">
+                                        <option value="">-- Pilih Barang Komponen --</option>
+                                        @foreach($standaloneProducts as $prod)
+                                            <option value="{{ $prod->id }}">
+                                                {{ $prod->name }}{{ $prod->brand ? ' (' . $prod->brand . ')' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-semibold text-neutral-500 mb-1">Qty / Set</label>
+                                    <input type="number" name="components[__INDEX__][quantity]" value="1" required min="1" class="w-full text-xs rounded-lg border border-revBorder py-2 px-2.5">
+                                </div>
+                                <div class="sm:col-span-2 flex sm:justify-end sm:pt-4">
+                                    <button type="button" onclick="removePackageComponentRow(this)" class="w-full sm:w-auto px-3 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold transition cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
                     </div>
 
                     <div class="flex justify-end pt-2">
-                        <button type="submit" class="px-5 py-2.5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs">Simpan Paket Bundling</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-full bg-revRed hover:bg-revRedHover text-white text-xs font-bold shadow-xs cursor-pointer">Simpan Paket Bundling</button>
                     </div>
                 </form>
+            </div>
+
+            <!-- Daftar Paket Bundling Tersimpan -->
+            @php
+                $groupedPackages = $packageDetails->groupBy('package_id');
+            @endphp
+            <div class="bg-white rounded-2xl border border-revBorder p-6 shadow-xs space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-neutral-900">Daftar Paket Bundling Aktif ({{ $groupedPackages->count() }})</h3>
+                        <p class="text-[11px] text-neutral-500">Rincian komposisi barang dan ketersediaan set siap sewa dari <code class="bg-neutral-100 text-revRed px-1 py-0.5 rounded">v_package_details_pricing</code> &amp; <code class="bg-neutral-100 text-revRed px-1 py-0.5 rounded">v_package_stock_availability</code>.</p>
+                    </div>
+                </div>
+
+                @if($groupedPackages->isEmpty())
+                    <p class="text-xs text-neutral-500 text-center py-6">Belum ada paket bundling terdaftar.</p>
+                @else
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        @foreach($groupedPackages as $pkgId => $rates)
+                            @php
+                                $pkg = $rates->first();
+                                $stock = $packageStocks->get($pkgId);
+                                $readySets = (int) ($stock->max_packages_ready_to_rent ?? 0);
+                            @endphp
+                            <div class="rounded-xl border border-revBorder p-4 space-y-3 hover:border-neutral-300 transition">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{{ $pkg->package_category }}</span>
+                                        <h4 class="text-sm font-bold text-neutral-900">{{ $pkg->package_name }}</h4>
+                                    </div>
+                                    <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold {{ $readySets > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200' }}">
+                                        {{ $readySets > 0 ? "Ready {$readySets} Set" : 'Stok Habis' }}
+                                    </span>
+                                </div>
+
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach($rates as $rate)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-800 text-[11px] font-semibold">
+                                            {{ $rate->rate_label }}: <strong class="text-revRed">Rp {{ number_format((float) $rate->package_price, 0, ',', '.') }}</strong>
+                                        </span>
+                                    @endforeach
+                                </div>
+
+                                <div class="rounded-lg bg-neutral-50 border border-neutral-200/80 p-3 space-y-1">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                                        Komposisi Barang ({{ $pkg->total_distinct_items }} Jenis · {{ $pkg->total_units_included }} Unit)
+                                    </p>
+                                    <p class="text-xs text-neutral-700 leading-relaxed">{{ $pkg->bundled_items_summary }}</p>
+                                    @if(!empty($stock->stock_breakdown))
+                                        <p class="text-[10px] text-neutral-500 pt-1 border-t border-neutral-200/70">
+                                            <strong>Cek Stok Riil:</strong> {{ $stock->stock_breakdown }}
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </section>
 
@@ -2273,6 +2417,32 @@
 
         const countEl = document.getElementById('admin-logs-visible-count');
         if (countEl) countEl.innerText = `${visible} aktivitas`;
+    }
+
+    let packageComponentIndex = document.querySelectorAll('#package-components-container .package-component-row').length;
+
+    function addPackageComponentRow() {
+        const container = document.getElementById('package-components-container');
+        const template = document.getElementById('package-component-row-template');
+        if (!container || !template) return;
+
+        const html = template.innerHTML.replace(/__INDEX__/g, String(packageComponentIndex++));
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = html.trim();
+        if (wrapper.firstElementChild) {
+            container.appendChild(wrapper.firstElementChild);
+        }
+    }
+
+    function removePackageComponentRow(button) {
+        const container = document.getElementById('package-components-container');
+        if (!container) return;
+        const rows = container.querySelectorAll('.package-component-row');
+        if (rows.length <= 1) {
+            alert('Minimal harus ada 1 barang komponen di dalam paket bundling.');
+            return;
+        }
+        button.closest('.package-component-row')?.remove();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
