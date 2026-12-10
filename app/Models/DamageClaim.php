@@ -49,7 +49,8 @@ class DamageClaim extends Model
 
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by_admin_id');
+        return $this->belongsTo(User::class, 'created_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function items(): HasMany

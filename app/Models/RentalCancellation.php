@@ -42,6 +42,7 @@ class RentalCancellation extends Model
 
     public function processedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'processed_by_admin_id');
+        return $this->belongsTo(User::class, 'processed_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }

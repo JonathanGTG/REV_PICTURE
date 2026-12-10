@@ -37,6 +37,7 @@ class Receipt extends Model
 
     public function printedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'printed_by_user_id');
+        return $this->belongsTo(User::class, 'printed_by_user_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }

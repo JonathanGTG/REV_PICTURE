@@ -49,16 +49,19 @@ class RentalCrewAssignment extends Model
 
     public function crew(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'crew_user_id');
+        return $this->belongsTo(User::class, 'crew_user_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function assignedByOwner(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'assigned_by_owner_id');
+        return $this->belongsTo(User::class, 'assigned_by_owner_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function payoutApprovedByOwner(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'payout_approved_by_owner_id');
+        return $this->belongsTo(User::class, 'payout_approved_by_owner_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }

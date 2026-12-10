@@ -40,12 +40,14 @@ class CustomerBlacklist extends Model
 
     public function proposedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'proposed_by_user_id');
+        return $this->belongsTo(User::class, 'proposed_by_user_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function approvedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'approved_by_owner_id');
+        return $this->belongsTo(User::class, 'approved_by_owner_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function isApproved(): bool

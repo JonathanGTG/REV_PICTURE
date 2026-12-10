@@ -35,7 +35,8 @@ class FinancialTransaction extends Model
 
     public function recordedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'recorded_by_user_id');
+        return $this->belongsTo(User::class, 'recorded_by_user_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function isIncome(): bool

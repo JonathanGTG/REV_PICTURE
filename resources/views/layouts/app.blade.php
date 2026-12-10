@@ -21,20 +21,183 @@
                         revSubtext: '#707070',   // Secondary subtext
                     },
                     fontFamily: {
-                        heading: ['Kanit', 'sans-serif'],
-                        sans: ['Inter', 'sans-serif'],
+                        heading: ['"Space Grotesk"', 'sans-serif'],
+                        sans: ['"Space Grotesk"', 'sans-serif'],
                     }
                 }
             }
         }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kanit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/fonts.css') }}">
     <style>
         html { scroll-behavior: smooth; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-        h1, h2, h3, .font-heading { font-family: 'Kanit', sans-serif; }
+        body { font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif; }
+        h1, h2, h3, .font-heading { font-family: 'Space Grotesk', sans-serif; }
+
+        /* Custom Rounded Dropdown UI (Menggantikan popup kotak bawaan OS) */
+        .rev-select-wrap {
+            position: relative;
+            display: inline-block;
+        }
+        .rev-select-native {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            margin: 0 !important;
+        }
+        .rev-select-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            width: 100%;
+            text-align: left;
+            background-color: #ffffff;
+            border: 1px solid #D1D5DB;
+            color: #111827;
+            line-height: 1.4;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+            transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+        }
+        .rev-select-trigger:hover:not(:disabled) {
+            border-color: #9CA3AF;
+            background-color: #FAFAFA;
+        }
+        .rev-select-trigger[aria-expanded="true"],
+        .rev-select-trigger:focus-visible {
+            outline: none;
+            border-color: #B90000;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(185, 0, 0, 0.12);
+        }
+        .rev-select-trigger:disabled {
+            background-color: #F3F4F6;
+            color: #9CA3AF;
+            cursor: not-allowed;
+            opacity: 0.75;
+            box-shadow: none;
+        }
+        .rev-select-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .rev-select-label.is-placeholder {
+            color: #6B7280;
+        }
+        .rev-select-chevron {
+            width: 1rem;
+            height: 1rem;
+            flex-shrink: 0;
+            color: #6B7280;
+            transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.16s ease;
+        }
+        .rev-select-trigger[aria-expanded="true"] .rev-select-chevron {
+            transform: rotate(180deg);
+            color: #B90000;
+        }
+        .rev-select-menu {
+            position: fixed;
+            z-index: 9999;
+            background: #ffffff;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.875rem;
+            box-shadow: 0 14px 32px -6px rgba(17, 24, 39, 0.16), 0 4px 10px -2px rgba(17, 24, 39, 0.08);
+            padding: 0.375rem;
+            opacity: 0;
+            transform: translateY(-4px) scale(0.985);
+            transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .rev-select-menu.is-open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+        .rev-select-search-box {
+            padding: 0.25rem 0.25rem 0.45rem;
+            border-bottom: 1px solid #F3F4F6;
+            margin-bottom: 0.25rem;
+        }
+        .rev-select-search-input {
+            width: 100%;
+            font-size: 0.75rem;
+            padding: 0.4rem 0.65rem;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.6rem;
+            background: #F9FAFB;
+            color: #111827;
+            outline: none;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .rev-select-search-input:focus {
+            border-color: #B90000;
+            background: #ffffff;
+        }
+        .rev-select-list {
+            max-height: 15.5rem;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+        .rev-select-list::-webkit-scrollbar {
+            width: 5px;
+        }
+        .rev-select-list::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 9999px;
+        }
+        .rev-select-option {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            text-align: left;
+            padding: 0.475rem 0.7rem;
+            border-radius: 0.55rem;
+            font-size: 0.75rem;
+            line-height: 1.35;
+            color: #1F2937;
+            background: transparent;
+            cursor: pointer;
+            transition: background-color 0.12s ease, color 0.12s ease;
+        }
+        .rev-select-option:hover:not(:disabled),
+        .rev-select-option.is-focused:not(:disabled) {
+            background-color: #F3F4F6;
+            color: #111827;
+        }
+        .rev-select-option.is-selected {
+            background-color: #FDF2F2;
+            color: #B90000;
+            font-weight: 600;
+        }
+        .rev-select-option.is-selected:hover {
+            background-color: #FEE2E2;
+        }
+        .rev-select-option:disabled {
+            color: #9CA3AF;
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+        .rev-select-check {
+            width: 0.9rem;
+            height: 0.9rem;
+            flex-shrink: 0;
+            color: #B90000;
+        }
+        .rev-select-empty {
+            padding: 0.75rem;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #9CA3AF;
+        }
+
         .hero-glow {
             background: radial-gradient(circle at 50% 30%, rgba(185, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.95) 70%);
         }
@@ -113,27 +276,29 @@
         <header class="bg-revDark sticky top-0 z-50 border-b border-neutral-800 shadow-sm">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
                 <!-- Brand Logo -->
-                <a href="{{ route('catalog.index') }}" class="flex items-center gap-2 group shrink-0">
+                <a href="{{ auth()->user()?->role === 'crew' ? route('crew.dashboard') : route('catalog.index') }}" class="flex items-center gap-2 group shrink-0">
                     <span class="text-xl sm:text-2xl font-black tracking-wide text-white font-heading">
                         REVPICTURES
                     </span>
                 </a>
 
-                <!-- Search Bar (Centered Pill) -->
-                <div class="flex-1 max-w-xl mx-2 hidden sm:block">
-                    <form action="{{ route('catalog.index') }}" method="GET" class="relative">
-                        <input 
-                            type="text" 
-                            name="q" 
-                            value="{{ request('q') }}"
-                            placeholder="Cari kamera, lensa, dan peralatan lainnya..."
-                            class="w-full pl-11 pr-4 py-2 text-xs rounded-full bg-neutral-900 border border-neutral-700 text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-revRed focus:ring-1 focus:ring-revRed transition"
-                        >
-                        <svg class="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                        </svg>
-                    </form>
-                </div>
+                <!-- Search Bar (Centered Pill) — Disembunyikan untuk Crew -->
+                @if(auth()->user()?->role !== 'crew')
+                    <div class="flex-1 max-w-xl mx-2 hidden sm:block">
+                        <form action="{{ route('catalog.index') }}" method="GET" class="relative">
+                            <input 
+                                type="text" 
+                                name="q" 
+                                value="{{ request('q') }}"
+                                placeholder="Cari kamera, lensa, dan peralatan lainnya..."
+                                class="w-full pl-11 pr-4 py-2 text-xs rounded-full bg-neutral-900 border border-neutral-700 text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-revRed focus:ring-1 focus:ring-revRed transition"
+                            >
+                            <svg class="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                        </form>
+                    </div>
+                @endif
 
                 <!-- Navigation Actions -->
                 <div class="flex items-center gap-3 shrink-0">
@@ -221,21 +386,23 @@
                 </div>
             </div>
 
-            <!-- Mobile Search Bar -->
-            <div class="px-4 pb-3 sm:hidden">
-                <form action="{{ route('catalog.index') }}" method="GET" class="relative">
-                    <input 
-                        type="text" 
-                        name="q" 
-                        value="{{ request('q') }}"
-                        placeholder="Cari kamera, lensa..."
-                        class="w-full pl-10 pr-4 py-2 text-xs rounded-full bg-neutral-900 border border-neutral-700 text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-revRed"
-                    >
-                    <svg class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
-                </form>
-            </div>
+            @if(auth()->user()?->role !== 'crew')
+                <!-- Mobile Search Bar -->
+                <div class="px-4 pb-3 sm:hidden">
+                    <form action="{{ route('catalog.index') }}" method="GET" class="relative">
+                        <input 
+                            type="text" 
+                            name="q" 
+                            value="{{ request('q') }}"
+                            placeholder="Cari kamera, lensa..."
+                            class="w-full pl-10 pr-4 py-2 text-xs rounded-full bg-neutral-900 border border-neutral-700 text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-revRed"
+                        >
+                        <svg class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </form>
+                </div>
+            @endif
         </header>
     @endif
     <!-- Flash Messages -->
@@ -278,8 +445,12 @@
                         <p class="text-neutral-400 text-xs mt-1">Multimedia rental. Untuk setiap cerita.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-6 text-xs font-medium text-neutral-300">
-                        <a href="{{ route('catalog.index') }}#katalog" class="hover:text-white transition">Katalog</a>
-                        <a href="#cara-sewa" class="hover:text-white transition">Cara Sewa</a>
+                        @if(auth()->user()?->role !== 'crew')
+                            <a href="{{ route('catalog.index') }}#katalog" class="hover:text-white transition">Katalog</a>
+                            <a href="#cara-sewa" class="hover:text-white transition">Cara Sewa</a>
+                        @else
+                            <a href="{{ route('crew.dashboard') }}" class="hover:text-white transition">Portal Crew</a>
+                        @endif
                         <a href="https://wa.me/6281374740686" target="_blank" class="hover:text-white transition">Hubungi Kami</a>
                     </div>
                 </div>
@@ -342,6 +513,310 @@
             }
             window.addEventListener('offline', updateNetworkBanner);
             window.addEventListener('online', updateNetworkBanner);
+        })();
+
+        // Global Custom Rounded Dropdown Enhancer untuk seluruh <select>
+        (function () {
+            const nativeValueDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+            const nativeIndexDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+            let activeState = null;
+
+            function closeActiveMenu(restoreFocus = false) {
+                if (!activeState) return;
+                const { menu, trigger } = activeState;
+                trigger.setAttribute('aria-expanded', 'false');
+                menu.remove();
+                activeState = null;
+                if (restoreFocus) trigger.focus();
+            }
+
+            function positionMenu(trigger, menu) {
+                const rect = trigger.getBoundingClientRect();
+                const viewportH = window.innerHeight;
+                const viewportW = window.innerWidth;
+                const gap = 6;
+                const minWidth = Math.max(rect.width, 160);
+                const maxWidth = Math.min(viewportW - 24, Math.max(rect.width, 360));
+
+                menu.style.minWidth = minWidth + 'px';
+                menu.style.maxWidth = maxWidth + 'px';
+
+                const menuH = menu.offsetHeight || 240;
+                const spaceBelow = viewportH - rect.bottom - gap;
+                const spaceAbove = rect.top - gap;
+
+                let top;
+                if (spaceBelow >= Math.min(menuH, 220) || spaceBelow >= spaceAbove) {
+                    top = rect.bottom + gap;
+                } else {
+                    top = Math.max(8, rect.top - menuH - gap);
+                }
+
+                let left = rect.left;
+                const actualWidth = menu.offsetWidth || minWidth;
+                if (left + actualWidth > viewportW - 12) {
+                    left = Math.max(12, viewportW - actualWidth - 12);
+                }
+
+                menu.style.top = top + 'px';
+                menu.style.left = left + 'px';
+            }
+
+            function enhanceSelect(select) {
+                if (!select || select.multiple || select.dataset.revEnhanced === '1' || select.closest('template')) {
+                    return;
+                }
+                select.dataset.revEnhanced = '1';
+
+                const wrap = document.createElement('div');
+                wrap.className = 'rev-select-wrap';
+
+                // Pindahkan kelas layout/lebar dari <select> ke wrapper, dan kelas visual ke tombol trigger
+                const origClasses = Array.from(select.classList);
+                const layoutPattern = /^(w-|min-w-|max-w-|flex-|grow|shrink|col-span-|sm:w-|md:w-|lg:w-|sm:col-span-|md:col-span-|lg:col-span-|self-|mt-|mb-|ml-|mr-|mx-|my-|m-)/;
+                const triggerClasses = ['rev-select-trigger'];
+
+                let hasRadius = false;
+                let hasPadding = false;
+                let hasTextSize = false;
+
+                origClasses.forEach(cls => {
+                    if (layoutPattern.test(cls)) {
+                        wrap.classList.add(cls);
+                    } else if (!cls.startsWith('bg-') && !cls.startsWith('focus:')) {
+                        triggerClasses.push(cls);
+                        if (cls.startsWith('rounded')) hasRadius = true;
+                        if (/^(p|px|py)-/.test(cls)) hasPadding = true;
+                        if (/^text-(xs|sm|base|lg|\[)/.test(cls)) hasTextSize = true;
+                    }
+                });
+
+                if (!hasRadius) triggerClasses.push('rounded-xl');
+                if (!hasPadding) triggerClasses.push('px-3', 'py-2');
+                if (!hasTextSize) triggerClasses.push('text-xs');
+
+                const trigger = document.createElement('button');
+                trigger.type = 'button';
+                trigger.className = triggerClasses.join(' ');
+                trigger.setAttribute('aria-haspopup', 'listbox');
+                trigger.setAttribute('aria-expanded', 'false');
+
+                const labelSpan = document.createElement('span');
+                labelSpan.className = 'rev-select-label';
+
+                const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                chevron.setAttribute('class', 'rev-select-chevron');
+                chevron.setAttribute('fill', 'none');
+                chevron.setAttribute('stroke', 'currentColor');
+                chevron.setAttribute('viewBox', '0 0 24 24');
+                chevron.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>';
+
+                trigger.append(labelSpan, chevron);
+
+                select.parentNode.insertBefore(wrap, select);
+                wrap.append(select, trigger);
+                select.classList.add('rev-select-native');
+                select.tabIndex = -1;
+
+                function syncTrigger() {
+                    const selectedOpt = select.options[select.selectedIndex] || select.options[0];
+                    const text = selectedOpt ? selectedOpt.textContent.trim() : '';
+                    labelSpan.textContent = text;
+                    labelSpan.classList.toggle('is-placeholder', !select.value && text.startsWith('--'));
+                    trigger.disabled = select.disabled;
+                }
+
+                // Sinkronisasi 2 arah saat JS mengubah select.value atau selectedIndex secara programatik
+                Object.defineProperty(select, 'value', {
+                    configurable: true,
+                    get() {
+                        return nativeValueDescriptor.get.call(this);
+                    },
+                    set(val) {
+                        nativeValueDescriptor.set.call(this, val);
+                        syncTrigger();
+                    }
+                });
+
+                Object.defineProperty(select, 'selectedIndex', {
+                    configurable: true,
+                    get() {
+                        return nativeIndexDescriptor.get.call(this);
+                    },
+                    set(val) {
+                        nativeIndexDescriptor.set.call(this, val);
+                        syncTrigger();
+                    }
+                });
+
+                select.addEventListener('change', syncTrigger);
+                if (select.form) {
+                    select.form.addEventListener('reset', () => setTimeout(syncTrigger, 0));
+                }
+
+                // Pantau perubahan <option> atau atribut disabled
+                const optObserver = new MutationObserver(syncTrigger);
+                optObserver.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+
+                function openMenu() {
+                    if (select.disabled) return;
+                    if (activeState && activeState.select === select) {
+                        closeActiveMenu(false);
+                        return;
+                    }
+                    closeActiveMenu(false);
+
+                    const menu = document.createElement('div');
+                    menu.className = 'rev-select-menu';
+                    menu.setAttribute('role', 'listbox');
+
+                    const options = Array.from(select.options);
+                    let searchInput = null;
+
+                    if (options.length > 10) {
+                        const searchBox = document.createElement('div');
+                        searchBox.className = 'rev-select-search-box';
+                        searchInput = document.createElement('input');
+                        searchInput.type = 'text';
+                        searchInput.className = 'rev-select-search-input';
+                        searchInput.placeholder = 'Cari pilihan...';
+                        searchBox.appendChild(searchInput);
+                        menu.appendChild(searchBox);
+                    }
+
+                    const list = document.createElement('div');
+                    list.className = 'rev-select-list';
+                    menu.appendChild(list);
+
+                    function renderOptions(query = '') {
+                        list.innerHTML = '';
+                        const q = query.trim().toLowerCase();
+                        let shown = 0;
+
+                        options.forEach((opt, idx) => {
+                            const text = opt.textContent.trim();
+                            if (q && !text.toLowerCase().includes(q)) return;
+                            shown++;
+
+                            const item = document.createElement('button');
+                            item.type = 'button';
+                            item.className = 'rev-select-option' + (idx === select.selectedIndex ? ' is-selected' : '');
+                            item.disabled = opt.disabled;
+                            item.setAttribute('role', 'option');
+                            item.setAttribute('aria-selected', idx === select.selectedIndex ? 'true' : 'false');
+
+                            const txtSpan = document.createElement('span');
+                            txtSpan.className = 'truncate';
+                            txtSpan.textContent = text;
+                            item.appendChild(txtSpan);
+
+                            if (idx === select.selectedIndex) {
+                                const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                                check.setAttribute('class', 'rev-select-check');
+                                check.setAttribute('fill', 'none');
+                                check.setAttribute('stroke', 'currentColor');
+                                check.setAttribute('viewBox', '0 0 24 24');
+                                check.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"/>';
+                                item.appendChild(check);
+                            }
+
+                            item.addEventListener('click', function () {
+                                if (opt.disabled) return;
+                                const changed = select.selectedIndex !== idx;
+                                nativeIndexDescriptor.set.call(select, idx);
+                                syncTrigger();
+                                closeActiveMenu(true);
+                                if (changed) {
+                                    select.dispatchEvent(new Event('input', { bubbles: true }));
+                                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                                }
+                            });
+
+                            list.appendChild(item);
+                        });
+
+                        if (shown === 0) {
+                            const empty = document.createElement('div');
+                            empty.className = 'rev-select-empty';
+                            empty.textContent = 'Tidak ada pilihan yang cocok';
+                            list.appendChild(empty);
+                        }
+                    }
+
+                    renderOptions();
+                    if (searchInput) {
+                        searchInput.addEventListener('input', () => renderOptions(searchInput.value));
+                    }
+
+                    document.body.appendChild(menu);
+                    positionMenu(trigger, menu);
+                    trigger.setAttribute('aria-expanded', 'true');
+                    activeState = { select, trigger, menu };
+
+                    requestAnimationFrame(() => {
+                        menu.classList.add('is-open');
+                        const selectedBtn = list.querySelector('.rev-select-option.is-selected');
+                        if (selectedBtn) selectedBtn.scrollIntoView({ block: 'nearest' });
+                        if (searchInput) searchInput.focus();
+                    });
+                }
+
+                trigger.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    openMenu();
+                });
+
+                trigger.addEventListener('keydown', function (e) {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openMenu();
+                    }
+                });
+
+                syncTrigger();
+            }
+
+            function initAllSelects(root = document) {
+                root.querySelectorAll('select:not([multiple])').forEach(enhanceSelect);
+            }
+
+            document.addEventListener('click', function (e) {
+                if (!activeState) return;
+                if (!activeState.menu.contains(e.target) && !activeState.trigger.contains(e.target)) {
+                    closeActiveMenu(false);
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && activeState) {
+                    closeActiveMenu(true);
+                }
+            });
+
+            window.addEventListener('resize', () => closeActiveMenu(false));
+            window.addEventListener('scroll', (e) => {
+                if (activeState && !activeState.menu.contains(e.target)) {
+                    closeActiveMenu(false);
+                }
+            }, true);
+
+            document.addEventListener('DOMContentLoaded', function () {
+                initAllSelects(document);
+                const domObserver = new MutationObserver(mutations => {
+                    mutations.forEach(m => {
+                        m.addedNodes.forEach(node => {
+                            if (node.nodeType === 1) {
+                                if (node.matches && node.matches('select:not([multiple])')) {
+                                    enhanceSelect(node);
+                                } else if (node.querySelectorAll) {
+                                    initAllSelects(node);
+                                }
+                            }
+                        });
+                    });
+                });
+                domObserver.observe(document.body, { childList: true, subtree: true });
+            });
         })();
     </script>
 </body>

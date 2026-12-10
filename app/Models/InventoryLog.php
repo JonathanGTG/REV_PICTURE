@@ -35,6 +35,7 @@ class InventoryLog extends Model
 
     public function actor(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'actor_id');
+        return $this->belongsTo(User::class, 'actor_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }

@@ -49,7 +49,8 @@ class RentalOrder extends Model
 
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'customer_id');
+        return $this->belongsTo(User::class, 'customer_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function customerProfile(): BelongsTo
@@ -59,7 +60,8 @@ class RentalOrder extends Model
 
     public function admin(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by_admin_id');
+        return $this->belongsTo(User::class, 'created_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function collaterals(): HasMany

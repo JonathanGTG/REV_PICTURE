@@ -771,7 +771,7 @@ class AdminDashboardController extends Controller
             'rentals.items.allocations.handoverChecklists',
             'rentals.damageClaims.items',
             'collaterals',
-            'payments.verifiedBy',
+            'payments.verifiedBy:id,name,role',
         ])->where('order_code', $orderCode)->firstOrFail();
 
         $unitAllocations = collect();

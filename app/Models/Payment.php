@@ -39,7 +39,8 @@ class Payment extends Model
 
     public function verifiedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'verified_by_admin_id');
+        return $this->belongsTo(User::class, 'verified_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function isVerified(): bool

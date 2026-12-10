@@ -57,7 +57,8 @@ class CustomerProfile extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 
     public function blacklists(): HasMany

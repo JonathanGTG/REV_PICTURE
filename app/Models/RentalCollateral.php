@@ -39,6 +39,7 @@ class RentalCollateral extends Model
 
     public function handledBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'handled_by_admin_id');
+        return $this->belongsTo(User::class, 'handled_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }

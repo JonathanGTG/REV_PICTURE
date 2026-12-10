@@ -18,6 +18,10 @@ class CatalogController extends Controller
 
     public function index(Request $request)
     {
+        if ($request->user()?->role === 'crew') {
+            return redirect()->route('crew.dashboard');
+        }
+
         DB::statement('CALL sp_release_expired_online_holds()');
         DB::statement('CALL sp_release_no_show_bookings()');
         $parentCategories = Category::whereNull('parent_id')
@@ -137,6 +141,10 @@ class CatalogController extends Controller
 
     public function show(Request $request, string $slug)
     {
+        if ($request->user()?->role === 'crew') {
+            return redirect()->route('crew.dashboard');
+        }
+
         $product = Product::with([
             'category.parent',
             'rates',
@@ -187,6 +195,12 @@ class CatalogController extends Controller
 
     public function checkAvailability(Request $request, string $slug)
     {
+        if ($request->user()?->role === 'crew') {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Akses katalog tidak tersedia untuk akun Crew.'], 403)
+                : redirect()->route('crew.dashboard');
+        }
+
         $product = Product::with(['packageComponents.componentProduct', 'units'])
             ->where('slug', $slug)
             ->where('is_active', true)

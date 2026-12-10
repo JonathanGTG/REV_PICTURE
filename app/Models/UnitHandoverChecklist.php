@@ -41,6 +41,7 @@ class UnitHandoverChecklist extends Model
 
     public function checkedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'checked_by_admin_id');
+        return $this->belongsTo(User::class, 'checked_by_admin_id')
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_active']);
     }
 }
