@@ -466,4 +466,38 @@ class OwnerDashboardController extends Controller
         return redirect()->route('owner.dashboard', ['tab' => 'blacklist'])
             ->with('success', "Keputusan otorisasi blacklist #{$id} berhasil disimpan: {$label}.");
     }
+
+    public function resolveBlacklist(Request $request, int $id)
+    {
+        if (Auth::user()->role !== 'owner') {
+            abort(403, 'Akses Ditolak: Hanya Owner yang berhak mencabut status blacklist pelanggan.');
+        }
+
+        try {
+            $updated = DB::transaction(function () use ($id) {
+                $ownerId = Auth::id();
+                DB::statement("SET LOCAL app.current_user_id = '{$ownerId}'");
+
+                return DB::table('customer_blacklists')
+                    ->where('id', $id)
+                    ->where('status', 'approved')
+                    ->whereNull('resolved_at')
+                    ->update([
+                        'resolved_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+            });
+        } catch (\Throwable $e) {
+            return redirect()->route('owner.dashboard', ['tab' => 'blacklist'])
+                ->withErrors(['blacklist' => 'Gagal mencabut blacklist: '.$e->getMessage()]);
+        }
+
+        if ($updated === 0) {
+            return redirect()->route('owner.dashboard', ['tab' => 'blacklist'])
+                ->withErrors(['blacklist' => "Data blacklist #{$id} tidak ditemukan atau sudah dicabut sebelumnya."]);
+        }
+
+        return redirect()->route('owner.dashboard', ['tab' => 'blacklist'])
+            ->with('success', "Status blacklist #{$id} berhasil dicabut (Unblacklisted). Akun pelanggan otomatis dipulihkan oleh Trigger PostgreSQL.");
+    }
 }

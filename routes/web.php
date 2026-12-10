@@ -83,4 +83,5 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
     Route::post('/owner/crews/{id}/negotiate', [OwnerDashboardController::class, 'updateCrewNegotiation'])->name('owner.crews.negotiate');
     Route::post('/owner/crews/{id}/payout', [OwnerDashboardController::class, 'payoutCrew'])->name('owner.crews.payout');
     Route::post('/owner/blacklists/{id}/verify', [OwnerDashboardController::class, 'verifyBlacklist'])->name('owner.blacklist.verify');
+    Route::post('/owner/blacklists/{id}/resolve', [OwnerDashboardController::class, 'resolveBlacklist'])->name('owner.blacklist.resolve');
 });

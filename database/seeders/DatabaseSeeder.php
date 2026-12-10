@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             CategorySeeder::class,
             ProductCatalogSeeder::class,
+            ComprehensiveTestSeeder::class,
         ]);
     }
 }

@@ -7,9 +7,6 @@
     <!-- Header Banner -->
     <div class="bg-revDark text-white rounded-2xl p-6 sm:p-8 border border-neutral-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-extrabold uppercase tracking-wider">
-                🎬 Role Ke-4: Mitra Kru Freelance On-Call &amp; Influencer
-            </span>
             <h1 class="text-2xl sm:text-3xl font-black mt-2">Call Sheet &amp; Jadwal Tugas Kru</h1>
             <p class="text-xs sm:text-sm text-neutral-400 mt-1">
                 Selamat datang, <strong class="text-white">{{ $user->name }}</strong>. Anda berstatus mitra on-call tidak terikat. Pantau jadwal panggilan tugas, konfirmasi kesiapan job, dan status honorarium langsung dari Owner.

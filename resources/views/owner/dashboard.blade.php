@@ -5,7 +5,7 @@
 @section('content')
 @php
     $pendingBlCount = $blacklistProposals->where('status', 'pending_owner_approval')->count();
-    $approvedBlCount = $blacklistProposals->where('status', 'approved')->count();
+    $approvedBlCount = $blacklistProposals->filter(fn ($bl) => $bl->status === 'approved' && empty($bl->resolved_at))->count();
     $rejectedBlCount = $blacklistProposals->where('status', 'rejected')->count();
 
     $totalGrossIncome = (float) $financialSummaries->sum('total_gross_income');
@@ -395,8 +395,10 @@
                                         </td>
                                         <td class="py-3.5 px-4 text-neutral-700 font-semibold whitespace-nowrap">{{ $bl->proposer_name ?? '-' }}</td>
                                         <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                            @if($bl->status === 'approved')
-                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-revRed">Approved</span>
+                                            @if($bl->status === 'approved' && !empty($bl->resolved_at))
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Dicabut (Aktif Kembali)</span>
+                                            @elseif($bl->status === 'approved')
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-revRed">Approved (Blacklist)</span>
                                             @elseif($bl->status === 'rejected')
                                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-neutral-100 text-neutral-600">Rejected</span>
                                             @else
@@ -417,6 +419,17 @@
                                                         <button type="submit" class="px-3 py-1.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-[11px] font-bold transition cursor-pointer">&times; Tolak</button>
                                                     </form>
                                                 </div>
+                                            @elseif($bl->status === 'approved' && empty($bl->resolved_at))
+                                                <div class="flex flex-col items-center gap-1.5">
+                                                    <span class="text-[10px] text-neutral-400">Disetujui {{ $bl->approver_name ?? 'Owner' }}</span>
+                                                    <form action="{{ route('owner.blacklist.resolve', $bl->id) }}" method="POST" onsubmit="return confirm('Cabut sanksi blacklist untuk pelanggan ini? Akun akan dipulihkan dan dapat melakukan pemesanan kembali.');">
+                                                        @csrf
+                                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer">Cabut Blacklist</button>
+                                                    </form>
+                                                </div>
+                                            @elseif($bl->status === 'approved' && !empty($bl->resolved_at))
+                                                <div class="text-[11px] text-emerald-700 font-semibold">Dicabut</div>
+                                                <div class="text-[10px] text-neutral-400">{{ \Carbon\Carbon::parse($bl->resolved_at)->format('d M Y, H:i') }} WIB</div>
                                             @else
                                                 <span class="text-[11px] text-neutral-500">Oleh {{ $bl->approver_name ?? 'Owner' }}</span>
                                             @endif
