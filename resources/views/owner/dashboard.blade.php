@@ -635,7 +635,6 @@
                 @csrf
                 <div class="flex items-center justify-between pb-3 border-b border-neutral-100">
                     <h2 class="text-sm font-bold text-neutral-900 font-heading">+ Tugaskan Kru &amp; Tetapkan Honorarium</h2>
-                    <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Anti-Bentrok Jadwal GiST</span>
                 </div>
 
                 @if($rentalsNeedingCrew->isEmpty())

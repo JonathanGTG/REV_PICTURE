@@ -429,7 +429,7 @@
     </div>
 
     <!-- Main Content -->
-    <main class="flex-1 pb-16 {{ request()->routeIs('orders.show') ? 'w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8' : '' }} {{ request()->routeIs('cart.index', 'orders.index') ? 'px-4 sm:px-6 lg:px-8' : '' }}">
+    <main class="flex-1 pb-16 {{ request()->routeIs('orders.show', 'admin.returns.show') ? 'w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8' : '' }} {{ request()->routeIs('cart.index', 'orders.index') ? 'px-4 sm:px-6 lg:px-8' : '' }}">
         @yield('content')
     </main>
 

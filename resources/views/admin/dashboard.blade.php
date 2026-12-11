@@ -1173,35 +1173,89 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-neutral-700 mb-1">Pilih Pelanggan Terdaftar *</label>
-                        <select name="customer_profile_id" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900">
+                        <select id="bl-customer-select" name="customer_profile_id" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-900">
                             <option value="">-- Pilih dari daftar pelanggan (atau isi identitas manual di bawah) --</option>
                             @foreach($customerProfilesList as $cp)
-                                <option value="{{ $cp->id }}">
-                                    {{ $cp->full_name }} (NIK: {{ $cp->nik ?? '-' }} &bull; WA: {{ $cp->phone_whatsapp ?? '-' }}){{ $cp->is_blacklisted ? ' [SUDAH BLACKLIST]' : '' }}
+                                @php
+                                    $isBlockedChoice = (bool) $cp->is_blacklisted || (bool) ($cp->has_pending_blacklist ?? false);
+                                    $statusTag = $cp->is_blacklisted
+                                        ? ' [SUDAH BLACKLIST]'
+                                        : (! empty($cp->has_pending_blacklist) ? ' [MENUNGGU APPROVAL OWNER]' : '');
+                                @endphp
+                                <option
+                                    value="{{ $cp->id }}"
+                                    data-nik="{{ $cp->nik ?? '' }}"
+                                    data-phone="{{ $cp->phone_whatsapp ?? '' }}"
+                                    data-instagram="{{ $cp->instagram_handle ?? '' }}"
+                                    data-latest-order="{{ $cp->latest_order_code ?? '' }}"
+                                    data-orders="{{ $cp->order_codes ?? '' }}"
+                                    {{ $isBlockedChoice ? 'disabled' : '' }}
+                                >
+                                    {{ $cp->full_name }}{{ $statusTag }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-neutral-700 mb-1">No. Booking Terkait (Opsional)</label>
-                        <input type="text" name="order_code_ref" placeholder="Contoh: REV-20261130-HYLS" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 font-mono text-xs font-bold text-neutral-900">
+                        <input id="bl-order-code" list="bl-order-code-list" type="text" name="order_code_ref" placeholder="Contoh: REV-20261130-HYLS" class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 font-mono text-xs font-bold text-neutral-900">
+                        <datalist id="bl-order-code-list"></datalist>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs text-neutral-500 mb-1">NIK Manual (jika belum terdaftar)</label>
-                        <input type="text" name="identifier_nik" placeholder="16 digit NIK" class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
+                        <label class="block text-xs text-neutral-500 mb-1">NIK (Otomatis / Manual)</label>
+                        <input id="bl-nik" type="text" name="identifier_nik" placeholder="16 digit NIK" class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
                     </div>
                     <div>
-                        <label class="block text-xs text-neutral-500 mb-1">No. WA Manual</label>
-                        <input type="text" name="identifier_phone" placeholder="08..." class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
+                        <label class="block text-xs text-neutral-500 mb-1">No. WA (Otomatis / Manual)</label>
+                        <input id="bl-phone" type="text" name="identifier_phone" placeholder="08..." class="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs text-neutral-900">
                     </div>
                     <div>
-                        <label class="block text-xs text-neutral-500 mb-1">Instagram Manual</label>
-                        <input type="text" name="identifier_instagram" placeholder="@username" class="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900">
+                        <label class="block text-xs text-neutral-500 mb-1">Instagram (Otomatis / Manual)</label>
+                        <input id="bl-instagram" type="text" name="identifier_instagram" placeholder="@username" class="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900">
                     </div>
                 </div>
+
+                <script>
+                    (function () {
+                        const sel = document.getElementById('bl-customer-select');
+                        const orderInput = document.getElementById('bl-order-code');
+                        const orderDatalist = document.getElementById('bl-order-code-list');
+                        const nikInput = document.getElementById('bl-nik');
+                        const phoneInput = document.getElementById('bl-phone');
+                        const igInput = document.getElementById('bl-instagram');
+                        if (!sel) return;
+
+                        function syncBlacklistCustomerFields() {
+                            const opt = sel.options[sel.selectedIndex];
+                            if (!opt || !opt.value) {
+                                orderInput.value = '';
+                                nikInput.value = '';
+                                phoneInput.value = '';
+                                igInput.value = '';
+                                orderDatalist.innerHTML = '';
+                                return;
+                            }
+                            nikInput.value = opt.dataset.nik || '';
+                            phoneInput.value = opt.dataset.phone || '';
+                            igInput.value = opt.dataset.instagram || '';
+                            orderInput.value = opt.dataset.latestOrder || '';
+
+                            orderDatalist.innerHTML = '';
+                            const codes = (opt.dataset.orders || '').split(',').map(s => s.trim()).filter(Boolean);
+                            codes.forEach(code => {
+                                const o = document.createElement('option');
+                                o.value = code;
+                                orderDatalist.appendChild(o);
+                            });
+                        }
+
+                        sel.addEventListener('change', syncBlacklistCustomerFields);
+                        if (sel.value) syncBlacklistCustomerFields();
+                    })();
+                </script>
 
                 <div>
                     <label class="block text-xs font-semibold text-neutral-700 mb-1">Kategori Alasan Pengajuan *</label>
@@ -1428,7 +1482,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-bold text-neutral-900">Daftar Paket Bundling Aktif ({{ $groupedPackages->count() }})</h3>
-                        <p class="text-[11px] text-neutral-500">Rincian komposisi barang dan ketersediaan set siap sewa dari <code class="bg-neutral-100 text-revRed px-1 py-0.5 rounded">v_package_details_pricing</code> &amp; <code class="bg-neutral-100 text-revRed px-1 py-0.5 rounded">v_package_stock_availability</code>.</p>
+                        <p class="text-[11px] text-neutral-500">Rincian komposisi barang dan ketersediaan set siap sewa</p>
                     </div>
                 </div>
 

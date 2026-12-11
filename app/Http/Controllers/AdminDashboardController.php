@@ -224,9 +224,20 @@ class AdminDashboardController extends Controller
             ->get();
 
         // 15. Data Pelanggan & Daftar Usulan Blacklist (Tab Usulan Blacklist)
-        $customerProfilesList = DB::table('customer_profiles')
-            ->orderBy('full_name')
-            ->get(['id', 'full_name', 'nik', 'phone_whatsapp', 'instagram_handle', 'is_blacklisted']);
+        $customerProfilesList = DB::table('customer_profiles as cp')
+            ->select(
+                'cp.id',
+                'cp.full_name',
+                'cp.nik',
+                'cp.phone_whatsapp',
+                'cp.instagram_handle',
+                'cp.is_blacklisted',
+                DB::raw("EXISTS (SELECT 1 FROM customer_blacklists cb WHERE cb.customer_profile_id = cp.id AND cb.status = 'pending_owner_approval') as has_pending_blacklist"),
+                DB::raw('(SELECT ro.order_code FROM rental_orders ro WHERE ro.customer_profile_id = cp.id ORDER BY ro.created_at DESC, ro.id DESC LIMIT 1) as latest_order_code'),
+                DB::raw("(SELECT COALESCE(STRING_AGG(ro.order_code, ',' ORDER BY ro.created_at DESC, ro.id DESC), '') FROM rental_orders ro WHERE ro.customer_profile_id = cp.id) as order_codes")
+            )
+            ->orderBy('cp.full_name')
+            ->get();
 
         $blacklistProposals = DB::table('customer_blacklists as cb')
             ->leftJoin('customer_profiles as cp', 'cp.id', '=', 'cb.customer_profile_id')
@@ -1203,9 +1214,48 @@ class AdminDashboardController extends Controller
         $ig = $profile->instagram_handle ?? ($validated['identifier_instagram'] ?? null);
 
         if (! $profile && empty($nik) && empty($phone)) {
-            return back()->withInput()->withErrors([
-                'customer_profile_id' => 'Pilih pelanggan terdaftar atau isi minimal NIK / No. WhatsApp pelaku.',
-            ]);
+            return redirect()->route('admin.dashboard', ['tab' => 'blacklist_proposal'])
+                ->withInput()
+                ->withErrors([
+                    'customer_profile_id' => 'Pilih pelanggan terdaftar atau isi minimal NIK / No. WhatsApp pelaku.',
+                ]);
+        }
+
+        // Cegah pengajuan ganda untuk akun/identitas yang sudah aktif blacklist atau masih pending approval Owner
+        $existingActiveOrPending = DB::table('customer_blacklists')
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('status', 'approved')->whereNull('resolved_at');
+                })->orWhere('status', 'pending_owner_approval');
+            })
+            ->where(function ($q) use ($profile, $nik, $phone) {
+                if ($profile) {
+                    $q->orWhere('customer_profile_id', $profile->id);
+                }
+                if (! empty($nik)) {
+                    $q->orWhere('identifier_nik', $nik);
+                }
+                if (! empty($phone)) {
+                    $q->orWhere('identifier_phone', $phone);
+                }
+            })
+            ->orderByRaw("CASE WHEN status = 'approved' THEN 0 ELSE 1 END")
+            ->first();
+
+        if (($profile && $profile->is_blacklisted) || ($existingActiveOrPending && $existingActiveOrPending->status === 'approved')) {
+            return redirect()->route('admin.dashboard', ['tab' => 'blacklist_proposal'])
+                ->withInput()
+                ->withErrors([
+                    'customer_profile_id' => 'Pengajuan ditolak: Pelanggan atau identitas (NIK/WA) tersebut sudah berstatus BLACKLIST AKTIF.',
+                ]);
+        }
+
+        if ($existingActiveOrPending && $existingActiveOrPending->status === 'pending_owner_approval') {
+            return redirect()->route('admin.dashboard', ['tab' => 'blacklist_proposal'])
+                ->withInput()
+                ->withErrors([
+                    'customer_profile_id' => 'Pengajuan ditolak: Pelanggan atau identitas tersebut sudah memiliki usulan blacklist yang sedang menunggu keputusan Owner (Pending).',
+                ]);
         }
 
         $desc = trim($validated['description']);
