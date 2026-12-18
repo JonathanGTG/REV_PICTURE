@@ -14,10 +14,12 @@ Route::get('/', [CatalogController::class, 'index'])->name('catalog.index');
 Route::get('/katalog/{slug}/ketersediaan', [CatalogController::class, 'checkAvailability'])->name('catalog.availability');
 Route::get('/katalog/{slug}', [CatalogController::class, 'show'])->name('catalog.show');
 
-// Autentikasi Pengguna (Login via Email / No. HP & Register)
+// Autentikasi Pengguna (Login via Email / No. HP, Google OAuth & Register)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
 });
