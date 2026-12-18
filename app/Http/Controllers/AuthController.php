@@ -51,6 +51,7 @@ class AuthController extends Controller
                 ->withErrors(['identity' => 'Akun Anda sedang dinonaktifkan. Hubungi admin REV PICTURE.']);
         }
 
+        $this->applyUserPostgresRole($user);
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
@@ -151,6 +152,7 @@ class AuthController extends Controller
                 ->first();
 
             if ($existing) {
+                $this->applyUserPostgresRole($existing);
                 $existing->update([
                     'google_id' => $existing->google_id ?: $googleId,
                     'avatar' => $avatar ?: $existing->avatar,
@@ -190,10 +192,32 @@ class AuthController extends Controller
                 ->withErrors(['login' => 'Akun Anda sedang dinonaktifkan. Hubungi admin REV PICTURE.']);
         }
 
+        $this->applyUserPostgresRole($user);
         Auth::login($user, true);
         $request->session()->regenerate();
 
         return $this->redirectAfterLogin($user);
+    }
+
+    /**
+     * Sinkronkan role PostgreSQL dan app.current_user_id sebelum update/login user
+     * pada request yang berawal sebagai guest.
+     */
+    protected function applyUserPostgresRole(User $user): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        $pgRole = match ($user->role) {
+            'owner' => 'role_rev_owner',
+            'admin' => 'role_rev_admin',
+            'crew' => 'role_rev_crew',
+            default => 'role_rev_customer',
+        };
+
+        DB::statement("SET ROLE {$pgRole}");
+        DB::select("SELECT set_config('app.current_user_id', ?, false)", [(string) $user->id]);
     }
 
     protected function resolveGoogleRedirectUri(): string
