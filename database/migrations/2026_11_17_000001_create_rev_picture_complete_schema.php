@@ -18,7 +18,11 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
--- Pastikan constraint 4 role pada users
+-- Pastikan kolom tambahan dan constraint 4 role pada users tersedia (idempotent untuk database baru)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30) UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'customer';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check
     CHECK (role IN ('owner', 'admin', 'crew', 'customer'));
