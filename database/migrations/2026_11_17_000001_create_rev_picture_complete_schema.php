@@ -239,6 +239,19 @@ CREATE TABLE IF NOT EXISTS rental_unit_allocations (
     ) WHERE (allocation_status IN ('held', 'confirmed', 'picked_up'))
 );
 
+CREATE TABLE IF NOT EXISTS financial_transactions (
+    id                  BIGSERIAL PRIMARY KEY,
+    type                VARCHAR(10) NOT NULL CHECK (type IN ('income', 'expense')),
+    category            VARCHAR(40) NOT NULL,
+    reference_type      VARCHAR(40),
+    reference_id        BIGINT,
+    amount              NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
+    description         TEXT NOT NULL,
+    transaction_date    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    recorded_by_user_id BIGINT NOT NULL REFERENCES users(id),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS rental_crew_assignments (
     id                          BIGSERIAL PRIMARY KEY,
     rental_id                   BIGINT NOT NULL REFERENCES rentals(id) ON DELETE CASCADE,
@@ -358,19 +371,6 @@ CREATE TABLE IF NOT EXISTS payments (
     notes                TEXT,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS financial_transactions (
-    id                  BIGSERIAL PRIMARY KEY,
-    type                VARCHAR(10) NOT NULL CHECK (type IN ('income', 'expense')),
-    category            VARCHAR(40) NOT NULL,
-    reference_type      VARCHAR(40),
-    reference_id        BIGINT,
-    amount              NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
-    description         TEXT NOT NULL,
-    transaction_date    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    recorded_by_user_id BIGINT NOT NULL REFERENCES users(id),
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS receipts (
