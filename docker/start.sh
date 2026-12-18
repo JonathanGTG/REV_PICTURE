@@ -16,8 +16,13 @@ php artisan storage:link || true
 # Run migrations and initial seed automatically when database credentials are configured
 if [ -n "${DATABASE_URL:-}" ] || [ -n "${DB_URL:-}" ] || [ -n "${DB_HOST:-}" ]; then
     php artisan migrate --force
-    if php artisan tinker --execute="exit(\App\Models\User::count() === 0 ? 0 : 1);" >/dev/null 2>&1; then
-        php artisan db:seed --force || true
+    PRODUCT_COUNT=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \App\Models\Product::count();" || echo "0")
+    echo "Current product count: ${PRODUCT_COUNT}"
+    if [ "${PRODUCT_COUNT}" = "0" ]; then
+        echo "Seeding initial users, categories, and product catalog..."
+        php artisan db:seed --class=UserSeeder --force
+        php artisan db:seed --class=CategorySeeder --force
+        php artisan db:seed --class=ProductCatalogSeeder --force
     fi
 fi
 
