@@ -1512,6 +1512,72 @@ class AdminDashboardController extends Controller
     }
 
     /**
+     * Verifikasi bukti transfer manual yang diunggah pelanggan.
+     */
+    public function verifyPaymentProof(Payment $payment): RedirectResponse
+    {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak: Hanya Admin / Kasir atau Owner yang berhak memverifikasi pembayaran.');
+        }
+
+        $payment->loadMissing('rentalOrder');
+        $order = $payment->rentalOrder;
+
+        if ($payment->status === 'verified') {
+            return redirect()->route('orders.show', $order->order_code)
+                ->with('success', 'Pembayaran ini sudah diverifikasi sebelumnya.');
+        }
+
+        DB::transaction(function () use ($payment) {
+            $actorId = (int) Auth::id();
+            DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+
+            $payment->update([
+                'status' => 'verified',
+                'verified_by_admin_id' => $actorId,
+                'paid_at' => now(),
+                'notes' => trim(($payment->notes ?? '').' [Diverifikasi oleh '.Auth::user()->name.']'),
+            ]);
+        });
+
+        return redirect()->route('orders.show', $order->order_code)
+            ->with('success', 'Bukti transfer berhasil diverifikasi! Status pembayaran dan kunci unit pesanan telah diperbarui.');
+    }
+
+    /**
+     * Tolak bukti transfer manual yang diunggah pelanggan agar pelanggan dapat mengunggah ulang.
+     */
+    public function rejectPaymentProof(Request $request, Payment $payment): RedirectResponse
+    {
+        if (! in_array(Auth::user()?->role, ['admin', 'owner'], true)) {
+            abort(403, 'Akses Ditolak: Hanya Admin / Kasir atau Owner yang berhak menolak pembayaran.');
+        }
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $payment->loadMissing('rentalOrder');
+        $order = $payment->rentalOrder;
+
+        $reason = $validated['reason'] ?? 'Bukti transfer tidak valid / dana belum masuk mutasi.';
+
+        DB::transaction(function () use ($payment, $reason) {
+            $actorId = (int) Auth::id();
+            DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+
+            $payment->update([
+                'status' => 'rejected',
+                'verified_by_admin_id' => $actorId,
+                'notes' => trim(($payment->notes ?? '')." [Ditolak: {$reason}]"),
+            ]);
+        });
+
+        return redirect()->route('orders.show', $order->order_code)
+            ->withErrors(['payment_proof' => "Bukti transfer ditolak: {$reason}"]);
+    }
+
+    /**
      * Cetak Struk Thermal 58 mm (Figma Frame 173:2026)
      */
     public function printReceipt58(Request $request)

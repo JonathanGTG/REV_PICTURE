@@ -115,6 +115,47 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <!-- Left: Sub-Rental Schedules (8 Cols) -->
         <div class="lg:col-span-8 space-y-6">
+            @if(!empty($whatsappBookingUrl) && !$isCancelled && !$isNoShow && !$isExpired)
+                <!-- WhatsApp API Booking Connection Card -->
+                <div class="bg-white rounded-2xl border-2 border-emerald-500 p-5 shadow-sm space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-black">WA</span>
+                                <h2 class="text-sm sm:text-base font-extrabold text-revText font-heading">
+                                    {{ $isStaffAdmin ? 'Komunikasi WhatsApp Booking' : 'Kirim Data Diri & Pesanan ke WhatsApp Admin' }}
+                                </h2>
+                            </div>
+                            <p class="text-xs text-neutral-600 leading-relaxed">
+                                {{ $isStaffAdmin
+                                    ? 'Hubungi penyewa secara langsung atau tinjau format pesan konfirmasi WhatsApp untuk pesanan ini.'
+                                    : 'Terhubung langsung ke WhatsApp resmi REVPICTURES dengan data diri, jadwal pengambilan, dan rincian pesanan yang sudah terisi otomatis.' }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            @if($isStaffAdmin && !empty($customerWhatsappUrl))
+                                <a href="{{ $customerWhatsappUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition">
+                                    <span>Chat Penyewa via WhatsApp &rarr;</span>
+                                </a>
+                            @else
+                                <a id="btn-connect-whatsapp" href="{{ $whatsappBookingUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 transition">
+                                    <span>Hubungkan ke WhatsApp Sekarang &rarr;</span>
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+
+                    @if(!empty($whatsappBookingMessage))
+                        <details class="pt-2 border-t border-emerald-100 text-xs">
+                            <summary class="cursor-pointer select-none font-bold text-emerald-700 hover:text-emerald-800">
+                                Lihat pratinjau pesan data diri &amp; pesanan yang dikirim ke WhatsApp
+                            </summary>
+                            <pre class="mt-2.5 p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-700 whitespace-pre-wrap font-sans leading-relaxed">{{ $whatsappBookingMessage }}</pre>
+                        </details>
+                    @endif
+                </div>
+            @endif
+
             <h2 class="font-extrabold text-base text-revText tracking-tight">Rincian Paket & Jadwal Sewa</h2>
 
             @foreach($order->rentals as $idx => $sub)
@@ -407,7 +448,70 @@
                 @php
                     $dpNominal = $order->dp_amount_required > 0 ? $order->dp_amount_required : round($order->total_amount * 0.6);
                     $sisaKasir = max(0, $order->total_amount - $dpNominal);
+                    $pendingPayment = $order->payments->where('status', 'pending')->sortByDesc('id')->first();
+                    $rejectedPayment = $order->payments->where('status', 'rejected')->sortByDesc('id')->first();
+                    $channels = $paymentChannels ?? [];
+                    $qrisChannels = collect($channels)->where('category', 'qris');
+                    $vaChannels = collect($channels)->where('category', 'va');
+                    $ewalletChannels = collect($channels)->where('category', 'ewallet');
+                    $transferChannels = collect($channels)->where('category', 'bank_transfer');
+                    $defaultChannel = old('gateway_channel', 'qris');
                 @endphp
+
+                @if($pendingPayment)
+                    <!-- Pending Payment Verification Card -->
+                    <div class="bg-white rounded-2xl border-2 border-amber-400 p-6 shadow-md space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-amber-100">
+                            <span class="text-xs font-extrabold text-amber-800 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                Menunggu Verifikasi Pembayaran
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] uppercase">
+                                {{ strtoupper($pendingPayment->method) }}
+                            </span>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5">
+                            <div class="flex justify-between text-neutral-700">
+                                <span>Nominal Dibayar:</span>
+                                <strong class="text-revRed font-black">Rp {{ number_format($pendingPayment->amount, 0, ',', '.') }}</strong>
+                            </div>
+                            <div class="text-[11px] text-neutral-600 leading-relaxed">
+                                {{ $pendingPayment->notes }}
+                            </div>
+                            @if($pendingPayment->proof_image_path)
+                                <div class="pt-2">
+                                    <a href="{{ route('payments.proof.show', $pendingPayment->id) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-100 transition">
+                                        <span>Lihat Bukti Transfer yang Diunggah &rarr;</span>
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+
+                        @if($isStaffAdmin)
+                            <div class="space-y-2 pt-2 border-t border-neutral-100">
+                                <form action="{{ route('admin.payments.verify', $pendingPayment->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition cursor-pointer">
+                                        &check; Verifikasi &amp; Terima Pembayaran DP
+                                    </button>
+                                </form>
+                                <form action="{{ route('admin.payments.reject', $pendingPayment->id) }}" method="POST" class="flex gap-2">
+                                    @csrf
+                                    <input type="text" name="reason" placeholder="Alasan penolakan (opsional)..." class="flex-1 rounded-xl border border-neutral-200 px-3 py-2 text-[11px]">
+                                    <button type="submit" class="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-revRed hover:text-white text-revRed font-bold text-[11px] transition cursor-pointer">
+                                        Tolak
+                                    </button>
+                                </form>
+                            </div>
+                        @else
+                            <p class="text-[11px] text-neutral-600 leading-relaxed">
+                                Bukti pembayaran Anda sedang diperiksa oleh Admin kasir. Anda juga dapat mempercepat verifikasi melalui tombol <strong>Hubungkan ke WhatsApp</strong> di samping.
+                            </p>
+                        @endif
+                    </div>
+                @endif
+
                 <div class="bg-white rounded-2xl border-2 border-revRed p-6 shadow-md space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-neutral-100">
                         <span class="text-xs font-extrabold text-revText">Batas Waktu Hold (15 Menit)</span>
@@ -416,7 +520,13 @@
                         </span>
                     </div>
 
-                    <form action="{{ route('orders.pay', $order->order_code) }}" method="POST" class="space-y-4">
+                    @if($rejectedPayment)
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900">
+                            <strong>Pembayaran sebelumnya ditolak:</strong> {{ $rejectedPayment->notes }}. Silakan pilih metode pembayaran dan coba kembali.
+                        </div>
+                    @endif
+
+                    <form action="{{ route('orders.pay', $order->order_code) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                         @csrf
 
                         <!-- Ringkasan Wajib DP 60% -->
@@ -432,45 +542,233 @@
                                 <span class="font-bold text-revText">Rp {{ number_format($sisaKasir, 0, ',', '.') }}</span>
                             </div>
                             <p class="text-[10px] text-neutral-500 leading-relaxed pt-0.5">
-                                Pembayaran online hanya untuk <strong>DP 60%</strong> agar jadwal unit fisik resmi di-booking. Sisa 40% dibayar langsung di kasir saat pengambilan alat.
+                                Pilih metode pembayaran di bawah: <strong>QRIS</strong>, <strong>Virtual Account Bank</strong>, <strong>E-Wallet</strong>, atau <strong>Transfer Bank Manual</strong>.
                             </p>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-extrabold text-revText mb-2">Pilih Channel Pembayaran:</label>
-                            <div class="space-y-2 text-xs">
-                                <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed hover:bg-neutral-50 cursor-pointer transition">
-                                    <input type="radio" name="gateway_channel" value="qris" checked class="text-revRed focus:ring-revRed">
-                                    <div>
-                                        <div class="font-extrabold text-revText text-xs">QRIS Instan (E-Wallet & Mobile Banking)</div>
-                                        <div class="text-[10px] text-revSubtext">Otomatis terverifikasi instan 24 jam</div>
-                                    </div>
-                                </label>
+                        <!-- Category Tabs for Payment Methods -->
+                        <div class="space-y-2.5">
+                            <label class="block text-xs font-extrabold text-revText">Pilih Metode Pembayaran:</label>
+                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                <button type="button" onclick="selectPayCategory('qris')" id="pay-cat-btn-qris" class="pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-revRed bg-red-50 text-revRed transition cursor-pointer">
+                                    QRIS
+                                </button>
+                                <button type="button" onclick="selectPayCategory('va')" id="pay-cat-btn-va" class="pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-neutral-200 bg-white text-neutral-700 hover:border-revRed transition cursor-pointer">
+                                    Virtual Account
+                                </button>
+                                <button type="button" onclick="selectPayCategory('ewallet')" id="pay-cat-btn-ewallet" class="pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-neutral-200 bg-white text-neutral-700 hover:border-revRed transition cursor-pointer">
+                                    E-Wallet
+                                </button>
+                                <button type="button" onclick="selectPayCategory('bank_transfer')" id="pay-cat-btn-bank_transfer" class="pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-neutral-200 bg-white text-neutral-700 hover:border-revRed transition cursor-pointer">
+                                    Transfer Bank
+                                </button>
+                            </div>
 
-                                <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed hover:bg-neutral-50 cursor-pointer transition">
-                                    <input type="radio" name="gateway_channel" value="va_bca" class="text-revRed focus:ring-revRed">
-                                    <div>
-                                        <div class="font-extrabold text-revText text-xs">BCA Virtual Account</div>
-                                        <div class="text-[10px] text-revSubtext">Verifikasi otomatis tanpa bukti transfer</div>
-                                    </div>
-                                </label>
+                            <!-- 1. QRIS Group -->
+                            <div id="pay-group-qris" class="pay-group space-y-2 text-xs">
+                                @foreach($qrisChannels as $code => $ch)
+                                    <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed has-[:checked]:border-revRed has-[:checked]:bg-rose-50/40 cursor-pointer transition">
+                                        <input type="radio" name="gateway_channel" value="{{ $code }}" {{ $defaultChannel === $code ? 'checked' : '' }} onchange="updatePaymentInstruction('{{ $code }}')" class="text-revRed focus:ring-revRed">
+                                        <div>
+                                            <div class="font-extrabold text-revText text-xs">{{ $ch['label'] }}</div>
+                                            <div class="text-[10px] text-revSubtext">{{ $ch['subtitle'] }}</div>
+                                        </div>
+                                    </label>
+                                @endforeach
+                            </div>
 
-                                <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed hover:bg-neutral-50 cursor-pointer transition">
-                                    <input type="radio" name="gateway_channel" value="va_mandiri" class="text-revRed focus:ring-revRed">
-                                    <div>
-                                        <div class="font-extrabold text-revText text-xs">Mandiri Virtual Account</div>
-                                        <div class="text-[10px] text-revSubtext">Verifikasi otomatis tanpa bukti transfer</div>
+                            <!-- 2. Virtual Account Group -->
+                            <div id="pay-group-va" class="pay-group hidden space-y-2 text-xs">
+                                @foreach($vaChannels as $code => $ch)
+                                    <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed has-[:checked]:border-revRed has-[:checked]:bg-rose-50/40 cursor-pointer transition">
+                                        <input type="radio" name="gateway_channel" value="{{ $code }}" {{ $defaultChannel === $code ? 'checked' : '' }} onchange="updatePaymentInstruction('{{ $code }}')" class="text-revRed focus:ring-revRed">
+                                        <div>
+                                            <div class="font-extrabold text-revText text-xs">{{ $ch['label'] }}</div>
+                                            <div class="text-[10px] text-revSubtext">{{ $ch['subtitle'] }}</div>
+                                        </div>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <!-- 3. E-Wallet Group -->
+                            <div id="pay-group-ewallet" class="pay-group hidden space-y-2 text-xs">
+                                @foreach($ewalletChannels as $code => $ch)
+                                    <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed has-[:checked]:border-revRed has-[:checked]:bg-rose-50/40 cursor-pointer transition">
+                                        <input type="radio" name="gateway_channel" value="{{ $code }}" {{ $defaultChannel === $code ? 'checked' : '' }} onchange="updatePaymentInstruction('{{ $code }}')" class="text-revRed focus:ring-revRed">
+                                        <div>
+                                            <div class="font-extrabold text-revText text-xs">{{ $ch['label'] }}</div>
+                                            <div class="text-[10px] text-revSubtext">{{ $ch['subtitle'] }}</div>
+                                        </div>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <!-- 4. Bank Transfer Manual Group -->
+                            <div id="pay-group-bank_transfer" class="pay-group hidden space-y-2 text-xs">
+                                @foreach($transferChannels as $code => $ch)
+                                    <label class="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 hover:border-revRed has-[:checked]:border-revRed has-[:checked]:bg-rose-50/40 cursor-pointer transition">
+                                        <input type="radio" name="gateway_channel" value="{{ $code }}" {{ $defaultChannel === $code ? 'checked' : '' }} onchange="updatePaymentInstruction('{{ $code }}')" class="text-revRed focus:ring-revRed">
+                                        <div>
+                                            <div class="font-extrabold text-revText text-xs">{{ $ch['label'] }}</div>
+                                            <div class="text-[10px] text-revSubtext">{{ $ch['subtitle'] }}</div>
+                                        </div>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Payment Instruction Box (QRIS / VA / Bank Account / Upload Proof) -->
+                        <div id="payment-instruction-panel" class="p-3.5 rounded-xl bg-neutral-900 text-white text-xs space-y-2.5">
+                            <div class="flex items-center justify-between border-b border-white/15 pb-2">
+                                <span id="instr-title" class="font-extrabold text-amber-300 text-[11px] uppercase tracking-wider">QRIS Instan</span>
+                                <span class="font-black text-white text-xs">Rp {{ number_format($dpNominal, 0, ',', '.') }}</span>
+                            </div>
+
+                            <!-- QRIS View -->
+                            <div id="instr-qris-box" class="space-y-2 text-center">
+                                <div class="bg-white p-2.5 rounded-xl inline-block mx-auto">
+                                    <img id="instr-qris-img" src="" alt="QRIS REVPICTURES" class="w-36 h-36 mx-auto">
+                                </div>
+                                <div class="text-[11px] text-neutral-300">
+                                    Merchant: <strong class="text-white" id="instr-qris-merchant">REVPICTURES MEDAN</strong><br>
+                                    NMID: <span class="font-mono" id="instr-qris-nmid">ID1020260918442</span>
+                                </div>
+                            </div>
+
+                            <!-- Virtual Account View -->
+                            <div id="instr-va-box" class="hidden space-y-1.5">
+                                <span class="text-[10px] uppercase tracking-wider text-neutral-400 font-bold">Nomor Virtual Account</span>
+                                <div class="flex items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-2">
+                                    <span id="instr-va-number" class="font-mono font-black text-sm tracking-wider text-white">-</span>
+                                    <button type="button" onclick="copyPaymentCode('instr-va-number')" class="px-2.5 py-1 rounded bg-white text-neutral-900 font-bold text-[10px] hover:bg-neutral-200 cursor-pointer">
+                                        Salin
+                                    </button>
+                                </div>
+                                <p class="text-[10px] text-neutral-300 leading-relaxed">
+                                    Transfer sesuai nominal DP 60% ke nomor Virtual Account di atas melalui m-Banking atau ATM.
+                                </p>
+                            </div>
+
+                            <!-- E-Wallet View -->
+                            <div id="instr-ewallet-box" class="hidden space-y-2">
+                                <p class="text-[11px] text-neutral-300 leading-relaxed">
+                                    Klik tombol bayar di bawah untuk memproses pembayaran instan melalui <strong id="instr-ewallet-name" class="text-white">E-Wallet</strong> atau scan kode QRIS yang tersedia.
+                                </p>
+                            </div>
+
+                            <!-- Manual Bank Transfer + Upload Proof View -->
+                            <div id="instr-transfer-box" class="hidden space-y-2.5">
+                                <div>
+                                    <span class="text-[10px] uppercase tracking-wider text-neutral-400 font-bold">Rekening Tujuan (<span id="instr-bank-name">BCA</span>)</span>
+                                    <div class="flex items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-2 mt-1">
+                                        <div>
+                                            <div id="instr-bank-account" class="font-mono font-black text-sm text-white">0228-1940-88</div>
+                                            <div class="text-[10px] text-neutral-300">a.n. <strong id="instr-bank-holder">REVPICTURES MEDAN</strong></div>
+                                        </div>
+                                        <button type="button" onclick="copyPaymentCode('instr-bank-account')" class="px-2.5 py-1 rounded bg-white text-neutral-900 font-bold text-[10px] hover:bg-neutral-200 cursor-pointer">
+                                            Salin
+                                        </button>
                                     </div>
-                                </label>
+                                </div>
+
+                                <div class="pt-1">
+                                    <label class="block text-[11px] font-bold text-amber-300 mb-1">Unggah Bukti Transfer (JPG/PNG/PDF, Maks 4MB) *</label>
+                                    <input type="file" name="payment_proof" id="input-payment-proof" accept="image/*,.pdf" class="w-full text-[11px] text-neutral-200 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-revRed file:text-white hover:file:bg-revRedHover cursor-pointer">
+                                </div>
                             </div>
                         </div>
 
                         <!-- Big Crimson Red Action Button -->
-                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-revRed hover:bg-revRedHover text-white font-extrabold text-xs shadow-md shadow-revRed/20 transition flex items-center justify-center gap-2">
-                            <span>Bayar Booking Fee DP 60% (Rp {{ number_format($dpNominal, 0, ',', '.') }})</span>
+                        <button type="submit" id="btn-submit-payment" class="w-full py-3 px-4 rounded-xl bg-revRed hover:bg-revRedHover text-white font-extrabold text-xs shadow-md shadow-revRed/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <span id="btn-submit-payment-text">Bayar Booking Fee DP 60% (Rp {{ number_format($dpNominal, 0, ',', '.') }})</span>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                         </button>
                     </form>
+
+                    <script>
+                        const paymentChannelData = @json($channels);
+
+                        function selectPayCategory(cat) {
+                            document.querySelectorAll('.pay-group').forEach(el => el.classList.add('hidden'));
+                            const group = document.getElementById('pay-group-' + cat);
+                            if (group) {
+                                group.classList.remove('hidden');
+                                const firstRadio = group.querySelector('input[type="radio"]');
+                                if (firstRadio) {
+                                    firstRadio.checked = true;
+                                    updatePaymentInstruction(firstRadio.value);
+                                }
+                            }
+
+                            document.querySelectorAll('.pay-cat-btn').forEach(btn => {
+                                btn.className = 'pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-neutral-200 bg-white text-neutral-700 hover:border-revRed transition cursor-pointer';
+                            });
+                            const activeBtn = document.getElementById('pay-cat-btn-' + cat);
+                            if (activeBtn) {
+                                activeBtn.className = 'pay-cat-btn py-2 px-2.5 rounded-xl font-bold border border-revRed bg-red-50 text-revRed transition cursor-pointer';
+                            }
+                        }
+
+                        function updatePaymentInstruction(code) {
+                            const ch = paymentChannelData[code];
+                            if (!ch) return;
+
+                            document.getElementById('instr-title').textContent = ch.label;
+                            document.getElementById('instr-qris-box').classList.add('hidden');
+                            document.getElementById('instr-va-box').classList.add('hidden');
+                            document.getElementById('instr-ewallet-box').classList.add('hidden');
+                            document.getElementById('instr-transfer-box').classList.add('hidden');
+
+                            const proofInput = document.getElementById('input-payment-proof');
+                            const submitBtnText = document.getElementById('btn-submit-payment-text');
+
+                            if (proofInput) {
+                                proofInput.required = !!ch.requires_proof;
+                            }
+
+                            if (ch.category === 'qris') {
+                                document.getElementById('instr-qris-box').classList.remove('hidden');
+                                document.getElementById('instr-qris-merchant').textContent = ch.qris_merchant || 'REVPICTURES MEDAN';
+                                document.getElementById('instr-qris-nmid').textContent = ch.qris_nmid || 'ID1020260918442';
+                                document.getElementById('instr-qris-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(ch.qris_payload || '');
+                                submitBtnText.textContent = 'Konfirmasi Bayar via QRIS (Rp {{ number_format($dpNominal, 0, ',', '.') }})';
+                            } else if (ch.category === 'va') {
+                                document.getElementById('instr-va-box').classList.remove('hidden');
+                                document.getElementById('instr-va-number').textContent = ch.va_number || '-';
+                                submitBtnText.textContent = 'Konfirmasi Bayar ' + ch.label + ' (Rp {{ number_format($dpNominal, 0, ',', '.') }})';
+                            } else if (ch.category === 'ewallet') {
+                                document.getElementById('instr-ewallet-box').classList.remove('hidden');
+                                document.getElementById('instr-ewallet-name').textContent = ch.label;
+                                submitBtnText.textContent = 'Bayar Instan via ' + ch.label + ' (Rp {{ number_format($dpNominal, 0, ',', '.') }})';
+                            } else if (ch.category === 'bank_transfer') {
+                                document.getElementById('instr-transfer-box').classList.remove('hidden');
+                                document.getElementById('instr-bank-name').textContent = ch.bank_name || 'Bank';
+                                document.getElementById('instr-bank-account').textContent = ch.account_number || '-';
+                                document.getElementById('instr-bank-holder').textContent = ch.account_name || 'REVPICTURES MEDAN';
+                                submitBtnText.textContent = 'Kirim Bukti Transfer ' + (ch.bank_name || '') + ' (Rp {{ number_format($dpNominal, 0, ',', '.') }})';
+                            }
+                        }
+
+                        function copyPaymentCode(elId) {
+                            const text = document.getElementById(elId)?.textContent?.trim();
+                            if (text && navigator.clipboard) {
+                                navigator.clipboard.writeText(text);
+                            }
+                        }
+
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const initialCode = @json($defaultChannel);
+                            const ch = paymentChannelData[initialCode];
+                            if (ch) {
+                                selectPayCategory(ch.category);
+                                const targetRadio = document.querySelector('input[name="gateway_channel"][value="' + initialCode + '"]');
+                                if (targetRadio) {
+                                    targetRadio.checked = true;
+                                }
+                                updatePaymentInstruction(initialCode);
+                            }
+                        });
+                    </script>
 
                     @if($order->hold_expires_at)
                         <script>
@@ -814,5 +1112,35 @@
             @endif
         </div>
     </div>
+
+    @if(session('auto_open_whatsapp') && session('whatsapp_booking_url'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const waUrl = @json(session('whatsapp_booking_url'));
+                if (waUrl) {
+                    window.open(waUrl, '_blank', 'noopener');
+                }
+            });
+        </script>
+    @endif
+
+    @if(session('midtrans_snap_token') && !empty($midtransClientKey))
+        <script src="{{ !empty($midtransIsProduction) ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ $midtransClientKey }}"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const snapToken = @json(session('midtrans_snap_token'));
+                const fallbackUrl = @json(session('midtrans_redirect_url'));
+                if (typeof window.snap !== 'undefined' && snapToken) {
+                    window.snap.pay(snapToken, {
+                        onSuccess: function () { window.location.reload(); },
+                        onPending: function () { window.location.reload(); },
+                        onError: function () { window.location.reload(); },
+                    });
+                } else if (fallbackUrl) {
+                    window.open(fallbackUrl, '_blank', 'noopener');
+                }
+            });
+        </script>
+    @endif
 
 @endsection

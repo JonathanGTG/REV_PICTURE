@@ -748,7 +748,11 @@
                         searchInput.addEventListener('input', () => renderOptions(searchInput.value));
                     }
 
-                    document.body.appendChild(menu);
+                    const hostDialog = select.closest('dialog[open]');
+                    (hostDialog || document.body).appendChild(menu);
+                    if (hostDialog) {
+                        hostDialog.addEventListener('close', () => closeActiveMenu(false), { once: true });
+                    }
                     positionMenu(trigger, menu);
                     trigger.setAttribute('aria-expanded', 'true');
                     activeState = { select, trigger, menu };
@@ -789,6 +793,7 @@
 
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape' && activeState) {
+                    e.preventDefault();
                     closeActiveMenu(true);
                 }
             });

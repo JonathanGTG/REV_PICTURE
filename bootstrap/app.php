@@ -14,12 +14,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
+
         $middleware->web(append: [
             ApplyPostgresRoleContext::class,
         ]);
 
         $middleware->alias([
             'role' => EnsureUserRole::class,
+        ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'payments/webhook/midtrans',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

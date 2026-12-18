@@ -35,4 +35,40 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'store_number' => env('WHATSAPP_STORE_NUMBER', '6281374740686'),
+        'api_url' => env('WHATSAPP_API_URL', 'https://api.whatsapp.com/send'),
+    ],
+
+    'midtrans' => [
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+    ],
+
+    'payment_accounts' => [
+        'qris_nmid' => env('STORE_QRIS_NMID', 'ID1020260918442'),
+        'qris_merchant' => env('STORE_QRIS_MERCHANT', 'REVPICTURES MEDAN'),
+        'bca' => [
+            'bank' => 'BCA',
+            'account_number' => env('STORE_BANK_BCA_NO', '0228-1940-88'),
+            'account_name' => env('STORE_BANK_BCA_NAME', 'REVPICTURES MEDAN'),
+        ],
+        'mandiri' => [
+            'bank' => 'Mandiri',
+            'account_number' => env('STORE_BANK_MANDIRI_NO', '106-00-1940882-1'),
+            'account_name' => env('STORE_BANK_MANDIRI_NAME', 'REVPICTURES MEDAN'),
+        ],
+        'bni' => [
+            'bank' => 'BNI',
+            'account_number' => env('STORE_BANK_BNI_NO', '0884-1940-22'),
+            'account_name' => env('STORE_BANK_BNI_NAME', 'REVPICTURES MEDAN'),
+        ],
+        'bri' => [
+            'bank' => 'BRI',
+            'account_number' => env('STORE_BANK_BRI_NO', '0053-01-001940-56-8'),
+            'account_name' => env('STORE_BANK_BRI_NAME', 'REVPICTURES MEDAN'),
+        ],
+    ],
+
 ];

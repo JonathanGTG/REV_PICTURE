@@ -296,6 +296,13 @@
                                 </span>
                             </label>
 
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+                                <input type="checkbox" name="connect_whatsapp" value="1" checked class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-600 border-emerald-300">
+                                <span class="text-[11px] text-emerald-900 leading-snug">
+                                    <strong>Hubungkan ke WhatsApp Admin</strong> setelah booking (data diri &amp; rincian pesanan akan terisi otomatis di chat WhatsApp).
+                                </span>
+                            </label>
+
                             <!-- Big Crimson Action Button -->
                             <button type="submit" class="w-full py-3 px-4 rounded-xl bg-revRed hover:bg-revRedHover text-white font-extrabold text-xs shadow-md shadow-revRed/20 transition flex items-center justify-center gap-2">
                                 <span>Konfirmasi Booking Sekarang</span>

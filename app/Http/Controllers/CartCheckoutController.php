@@ -7,22 +7,28 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductRate;
 use App\Models\RentalOrder;
+use App\Services\PaymentGatewayService;
 use App\Services\RentalAvailabilityService;
 use App\Services\RentalBookingService;
+use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CartCheckoutController extends Controller
 {
     public function __construct(
         protected RentalAvailabilityService $availabilityService,
-        protected RentalBookingService $bookingService
+        protected RentalBookingService $bookingService,
+        protected WhatsAppService $whatsAppService,
+        protected PaymentGatewayService $paymentGatewayService
     ) {}
 
     /**
@@ -329,8 +335,13 @@ class CartCheckoutController extends Controller
 
             $request->session()->forget('rental_cart');
 
+            $whatsappBookingUrl = $this->whatsAppService->getBookingWhatsAppUrl($order);
+            $autoOpenWhatsapp = $request->boolean('connect_whatsapp', true);
+
             return redirect()->route('orders.show', $order->order_code)
-                ->with('success', 'Pesanan berhasil dibuat! Unit fisik telah dikunci sementara selama 15 menit. Silakan selesaikan pembayaran.');
+                ->with('success', 'Pesanan berhasil dibuat! Unit fisik telah dikunci sementara selama 15 menit. Silakan selesaikan pembayaran atau hubungi WhatsApp Admin.')
+                ->with('whatsapp_booking_url', $whatsappBookingUrl)
+                ->with('auto_open_whatsapp', $autoOpenWhatsapp);
         } catch (ValidationException $e) {
             throw $e;
         } catch (QueryException $e) {
@@ -417,10 +428,23 @@ class CartCheckoutController extends Controller
             ? DB::selectOne('SELECT days_before, fee_percentage, fee_amount, refund_amount FROM fn_calculate_cancellation_fee(?, NOW(), false)', [$order->id])
             : null;
 
+        $whatsappBookingUrl = $this->whatsAppService->getBookingWhatsAppUrl($order);
+        $whatsappBookingMessage = $this->whatsAppService->buildBookingMessage($order);
+        $customerWhatsappUrl = $isStaff ? $this->whatsAppService->getCustomerContactWhatsAppUrl($order) : null;
+        $dpNominal = (float) ($order->dp_amount_required > 0 ? $order->dp_amount_required : round($order->total_amount * 0.6, 2));
+        $paymentChannels = $this->paymentGatewayService->buildChannelInstructions($order, $dpNominal);
+
         return view('orders.show', [
             'order' => $order,
             'isCancellable' => $isCancellable,
             'cancelPreview' => $cancelPreview,
+            'whatsappBookingUrl' => $whatsappBookingUrl,
+            'whatsappBookingMessage' => $whatsappBookingMessage,
+            'customerWhatsappUrl' => $customerWhatsappUrl,
+            'paymentChannels' => $paymentChannels,
+            'isMidtransConfigured' => $this->paymentGatewayService->isMidtransConfigured(),
+            'midtransClientKey' => config('services.midtrans.client_key'),
+            'midtransIsProduction' => (bool) config('services.midtrans.is_production', false),
         ]);
     }
 
@@ -534,11 +558,31 @@ class CartCheckoutController extends Controller
     {
         DB::statement('CALL sp_release_expired_online_holds()');
 
+        $supportedChannels = $this->paymentGatewayService->getSupportedChannels();
         $data = $request->validate([
-            'gateway_channel' => ['required', 'string', 'in:qris,va_bca,va_mandiri,ewallet'],
+            'gateway_channel' => ['required', 'string', Rule::in(array_keys($supportedChannels))],
+            'payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+        ], [
+            'gateway_channel.required' => 'Pilih metode pembayaran terlebih dahulu.',
+            'gateway_channel.in' => 'Metode pembayaran yang dipilih tidak valid.',
+            'payment_proof.mimes' => 'Bukti transfer harus berupa gambar (JPG/PNG/WEBP) atau PDF.',
+            'payment_proof.max' => 'Ukuran file bukti transfer maksimal 4 MB.',
         ]);
 
-        $order = RentalOrder::with('rentals')->where('order_code', $orderCode)->firstOrFail();
+        $channel = $data['gateway_channel'];
+        $channelMeta = $supportedChannels[$channel];
+
+        if ($channelMeta['requires_proof'] && ! $request->hasFile('payment_proof')) {
+            return back()->withInput()->withErrors([
+                'payment_proof' => 'Wajib mengunggah foto / screenshot bukti transfer untuk metode '.$channelMeta['label'].'.',
+            ]);
+        }
+
+        $order = RentalOrder::with(['rentals', 'customerProfile'])->where('order_code', $orderCode)->firstOrFail();
+
+        if (Auth::check() && Auth::user()->isCustomer() && $order->customer_id !== Auth::id()) {
+            abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
+        }
 
         if (in_array($order->payment_status, ['paid', 'fully_paid'], true)) {
             return back()->with('success', 'Pesanan ini sudah lunas.');
@@ -559,29 +603,91 @@ class CartCheckoutController extends Controller
             ]);
         }
 
-        // Customer online hanya membayar Booking Fee (DP 60%); pelunasan 40% dilakukan langsung di kasir toko
+        // Customer online membayar Booking Fee (DP 60%); pelunasan 40% dilakukan langsung di kasir toko
         $paymentType = 'down_payment_60';
         $payAmount = (float) ($order->dp_amount_required > 0 ? $order->dp_amount_required : round($order->total_amount * 0.6, 2));
-        $msgSuccess = 'Pembayaran Booking Fee (DP 60%) berhasil diverifikasi! Jadwal unit Anda telah terkunci (BOOKED). Sisa pelunasan 40% dibayarkan langsung di kasir saat pengambilan alat.';
 
-        DB::transaction(function () use ($order, $data, $paymentType, $payAmount) {
+        // 1. Transfer Bank Manual (wajib upload bukti, status pending menunggu verifikasi Admin)
+        if ($channelMeta['requires_proof']) {
+            $proofPath = $request->file('payment_proof')->store('payment-proofs', 'local');
+            $refCode = 'TRF-'.strtoupper(Str::random(8));
+
+            DB::transaction(function () use ($order, $paymentType, $channelMeta, $payAmount, $proofPath, $refCode) {
+                $actorId = (int) (Auth::id() ?? $order->customer_id ?? 0);
+                if ($actorId > 0) {
+                    DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                }
+
+                Payment::create([
+                    'rental_order_id' => $order->id,
+                    'payment_type' => $paymentType,
+                    'method' => $channelMeta['db_method'],
+                    'amount' => $payAmount,
+                    'proof_image_path' => $proofPath,
+                    'status' => 'pending',
+                    'paid_at' => now(),
+                    'notes' => "Transfer Bank Manual ({$channelMeta['label']}) [{$paymentType}] Ref: {$refCode} — Menunggu verifikasi Admin",
+                ]);
+            });
+
+            return redirect()->route('orders.show', $order->order_code)
+                ->with('success', 'Bukti transfer '.$channelMeta['label'].' berhasil diunggah! Admin kami akan segera memverifikasi pembayaran Anda.');
+        }
+
+        // 2. Mode Real Midtrans Snap (jika MIDTRANS_SERVER_KEY & MIDTRANS_CLIENT_KEY dikonfigurasi di .env)
+        if ($this->paymentGatewayService->isMidtransConfigured()) {
+            $snap = $this->paymentGatewayService->createMidtransSnapTransaction($order, $payAmount, $channel);
+
+            if ($snap) {
+                DB::transaction(function () use ($order, $paymentType, $channelMeta, $payAmount, $snap) {
+                    $actorId = (int) (Auth::id() ?? $order->customer_id ?? 0);
+                    if ($actorId > 0) {
+                        DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                    }
+
+                    Payment::create([
+                        'rental_order_id' => $order->id,
+                        'payment_type' => $paymentType,
+                        'method' => $channelMeta['db_method'],
+                        'amount' => $payAmount,
+                        'status' => 'pending',
+                        'paid_at' => now(),
+                        'notes' => "Menunggu pembayaran Midtrans ({$channelMeta['label']}) [{$paymentType}] Ref: {$snap['midtrans_order_id']}",
+                    ]);
+
+                    $order->update([
+                        'payment_gateway_ref' => $snap['midtrans_order_id'],
+                    ]);
+                });
+
+                return redirect()->route('orders.show', $order->order_code)
+                    ->with('midtrans_snap_token', $snap['token'])
+                    ->with('midtrans_redirect_url', $snap['redirect_url'])
+                    ->with('success', 'Sesi pembayaran '.$channelMeta['label'].' siap! Silakan selesaikan pembayaran pada jendela Midtrans.');
+            }
+        }
+
+        // 3. Mode Direct Channel / Sandbox Gateway (QRIS, Virtual Account, E-Wallet)
+        $pgRef = 'PG-'.strtoupper($channel).'-'.strtoupper(Str::random(8));
+        $extraDetail = $channelMeta['category'] === 'va'
+            ? ' | No. VA: '.$this->paymentGatewayService->generateVirtualAccountNumber($channel, $order)
+            : '';
+
+        DB::transaction(function () use ($order, $channelMeta, $paymentType, $payAmount, $pgRef, $extraDetail) {
             $actorId = (int) (Auth::id() ?? $order->customer_id ?? 0);
             if ($actorId > 0) {
                 DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
             }
 
-            $pgRef = 'PG-'.strtoupper($data['gateway_channel']).'-'.strtoupper(Str::random(8));
-
-            // Simpan pembayaran verified
             // Trigger PostgreSQL trg_sync_order_payment_stages akan otomatis sinkronisasi master order dan konfirmasi unit!
             Payment::create([
                 'rental_order_id' => $order->id,
                 'payment_type' => $paymentType,
-                'method' => 'payment_gateway',
+                'method' => $channelMeta['db_method'],
                 'amount' => $payAmount,
                 'status' => 'verified',
                 'paid_at' => now(),
-                'notes' => 'Pembayaran online via PG ('.strtoupper($data['gateway_channel']).') ['.$paymentType.'] Ref: '.$pgRef,
+                'notes' => "Pembayaran online via {$channelMeta['label']} [{$paymentType}] Ref: {$pgRef}{$extraDetail}",
             ]);
 
             $order->update([
@@ -590,6 +696,82 @@ class CartCheckoutController extends Controller
         });
 
         return redirect()->route('orders.show', $order->order_code)
-            ->with('success', $msgSuccess);
+            ->with('success', "Pembayaran Booking Fee (DP 60%) via {$channelMeta['label']} berhasil diverifikasi! Jadwal unit Anda telah terkunci (BOOKED). Sisa pelunasan 40% dibayarkan langsung di kasir saat pengambilan alat.");
+    }
+
+    /**
+     * Tampilkan file bukti transfer secara aman (hanya pemilik pesanan atau Admin/Owner).
+     */
+    public function showPaymentProof(Payment $payment)
+    {
+        $payment->loadMissing('rentalOrder');
+        $user = Auth::user();
+        $isStaff = $user && in_array($user->role, ['admin', 'owner'], true);
+
+        if (! $isStaff && $payment->rentalOrder?->customer_id !== $user?->id) {
+            abort(403, 'Anda tidak memiliki akses ke bukti pembayaran ini.');
+        }
+
+        if (empty($payment->proof_image_path) || ! Storage::disk('local')->exists($payment->proof_image_path)) {
+            abort(404, 'File bukti pembayaran tidak ditemukan.');
+        }
+
+        return Storage::disk('local')->response($payment->proof_image_path);
+    }
+
+    /**
+     * Webhook callback resmi dari Midtrans untuk memverifikasi pembayaran secara otomatis.
+     */
+    public function midtransWebhook(Request $request)
+    {
+        $orderId = (string) $request->input('order_id', '');
+        $statusCode = (string) $request->input('status_code', '');
+        $grossAmount = (string) $request->input('gross_amount', '');
+        $signatureKey = (string) $request->input('signature_key', '');
+        $transactionStatus = (string) $request->input('transaction_status', '');
+        $fraudStatus = (string) $request->input('fraud_status', 'accept');
+
+        if (! $this->paymentGatewayService->verifyMidtransSignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
+            return response()->json(['message' => 'Invalid signature'], 403);
+        }
+
+        $order = RentalOrder::where('payment_gateway_ref', $orderId)->first();
+        if (! $order) {
+            return response()->json(['message' => 'Order not found'], 404);
+        }
+
+        $isSettled = $transactionStatus === 'settlement'
+            || ($transactionStatus === 'capture' && $fraudStatus === 'accept');
+
+        if ($isSettled) {
+            DB::transaction(function () use ($order, $orderId) {
+                $actorId = (int) ($order->customer_id ?? 0);
+                if ($actorId > 0) {
+                    DB::statement("SET LOCAL app.current_user_id = '{$actorId}'");
+                }
+
+                $pendingPayment = Payment::where('rental_order_id', $order->id)
+                    ->where('status', 'pending')
+                    ->latest('id')
+                    ->first();
+
+                if ($pendingPayment) {
+                    $pendingPayment->update([
+                        'status' => 'verified',
+                        'paid_at' => now(),
+                        'notes' => $pendingPayment->notes.' [Verified via Midtrans Webhook: '.$orderId.']',
+                    ]);
+                }
+            });
+        } elseif (in_array($transactionStatus, ['deny', 'cancel', 'expire'], true)) {
+            Payment::where('rental_order_id', $order->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'rejected',
+                    'notes' => "Pembayaran Midtrans {$transactionStatus} ({$orderId})",
+                ]);
+        }
+
+        return response()->json(['message' => 'OK']);
     }
 }

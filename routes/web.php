@@ -41,7 +41,11 @@ Route::middleware(['auth', 'role:customer,admin,owner'])->group(function () {
     Route::get('/pesanan/{orderCode}', [CartCheckoutController::class, 'showOrder'])->name('orders.show');
     Route::get('/pesanan/{orderCode}/invoice', [CartCheckoutController::class, 'printInvoice'])->name('orders.invoice');
     Route::post('/pesanan/{orderCode}/batalkan', [CartCheckoutController::class, 'cancelOrder'])->name('orders.cancel');
+    Route::get('/pembayaran/{payment}/bukti', [CartCheckoutController::class, 'showPaymentProof'])->name('payments.proof.show');
 });
+
+// Webhook Callback Resmi Payment Gateway (Midtrans)
+Route::post('/payments/webhook/midtrans', [CartCheckoutController::class, 'midtransWebhook'])->name('payments.midtrans.webhook');
 
 // Halaman Profil Pengguna / User Page (Semua role yang login)
 Route::middleware('auth')->group(function () {
@@ -54,6 +58,8 @@ Route::middleware(['auth', 'role:admin,owner'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::post('/admin/packages', [AdminDashboardController::class, 'storePackage'])->name('admin.packages.store');
     Route::post('/admin/orders/{orderCode}/verify-settlement', [AdminDashboardController::class, 'verifySettlement'])->name('admin.orders.settle');
+    Route::post('/admin/pembayaran/{payment}/verifikasi', [AdminDashboardController::class, 'verifyPaymentProof'])->name('admin.payments.verify');
+    Route::post('/admin/pembayaran/{payment}/tolak', [AdminDashboardController::class, 'rejectPaymentProof'])->name('admin.payments.reject');
     Route::post('/admin/orders/{orderCode}/confirm-pickup', [AdminDashboardController::class, 'confirmPickup'])->name('admin.orders.pickup');
     Route::post('/admin/orders/{orderCode}/no-show', [AdminDashboardController::class, 'markNoShow'])->name('admin.orders.no_show');
     Route::get('/admin/pengembalian/{orderCode}', [AdminDashboardController::class, 'showReturn'])->name('admin.returns.show');
