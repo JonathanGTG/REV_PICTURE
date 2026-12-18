@@ -227,20 +227,35 @@ $procedure$;
 
 -- 2b. Jadikan housekeeping SP tanpa parameter & trigger sistem internal sebagai SECURITY DEFINER
 -- agar tetap berjalan aman tanpa memperluas hak tabel langsung milik admin/crew/customer/guest.
-ALTER PROCEDURE public.sp_release_expired_online_holds() SECURITY DEFINER SET search_path = public;
-ALTER PROCEDURE public.sp_release_no_show_bookings() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_get_available_crews(timestamp with time zone, timestamp with time zone, integer) SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_get_available_units(bigint, timestamp with time zone, timestamp with time zone, integer) SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_auto_post_verified_payment_to_ledger() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_sync_order_payment_stages() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_audit_customer_blacklist() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_audit_financial_transaction() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_audit_rental_status_change() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_audit_unit_condition() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_log_unit_inventory_change() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_validate_and_audit_crew_assignment() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_validate_crew_owner_authority() SECURITY DEFINER SET search_path = public;
-ALTER FUNCTION public.fn_sync_customer_blacklist_flag() SECURITY DEFINER SET search_path = public;
+DO $$
+DECLARE
+    v_stmt TEXT;
+    v_stmts TEXT[] := ARRAY[
+        'ALTER PROCEDURE public.sp_release_expired_online_holds() SECURITY DEFINER SET search_path = public',
+        'ALTER PROCEDURE public.sp_release_no_show_bookings() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_get_available_crews(timestamp with time zone, timestamp with time zone, integer) SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_get_available_units(bigint, timestamp with time zone, timestamp with time zone, integer) SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_auto_post_verified_payment_to_ledger() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_sync_order_payment_stages() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_audit_customer_blacklist() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_audit_financial_transaction() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_audit_rental_status_change() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_audit_unit_condition() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_log_unit_inventory_change() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_validate_and_audit_crew_assignment() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_validate_crew_owner_authority() SECURITY DEFINER SET search_path = public',
+        'ALTER FUNCTION public.fn_sync_customer_blacklist_flag() SECURITY DEFINER SET search_path = public'
+    ];
+BEGIN
+    FOREACH v_stmt IN ARRAY v_stmts LOOP
+        BEGIN
+            EXECUTE v_stmt;
+        EXCEPTION
+            WHEN undefined_function THEN NULL;
+        END;
+    END LOOP;
+END
+$$;
 SQL);
 
         // =====================================================================
@@ -267,30 +282,35 @@ BEGIN
 END
 $$;
 
--- Stored Procedures: prinsip least privilege
--- Khusus Owner
-GRANT EXECUTE ON PROCEDURE public.sp_payout_crew_honorarium(bigint, bigint, character varying) TO role_rev_owner;
-GRANT EXECUTE ON PROCEDURE public.sp_verify_customer_blacklist(bigint, bigint, character varying) TO role_rev_owner;
-
--- Owner & Admin
-GRANT EXECUTE ON PROCEDURE public.sp_mark_rental_no_show(bigint, bigint, text) TO role_rev_owner, role_rev_admin;
-GRANT EXECUTE ON PROCEDURE public.sp_add_weekend_compensation_to_claim(bigint, date, date) TO role_rev_owner, role_rev_admin;
-GRANT EXECUTE ON PROCEDURE public.sp_apply_daily_overdue_penalties(bigint) TO role_rev_owner, role_rev_admin;
-
--- Owner, Admin, Customer (dengan validasi kepemilikan internal di dalam SP)
-GRANT EXECUTE ON PROCEDURE public.sp_cancel_rental_order(bigint, bigint, character varying, text) TO role_rev_owner, role_rev_admin, role_rev_customer;
-
--- Housekeeping tanpa parameter (aman dipanggil dari katalog/checkout/dashboard)
-GRANT EXECUTE ON PROCEDURE public.sp_release_expired_online_holds() TO role_rev_owner, role_rev_admin, role_rev_customer, role_rev_guest;
-GRANT EXECUTE ON PROCEDURE public.sp_release_no_show_bookings() TO role_rev_owner, role_rev_admin, role_rev_customer, role_rev_guest;
-
--- Helper Functions (non-trigger)
-GRANT EXECUTE ON FUNCTION public.fn_calculate_late_fee(bigint, timestamp with time zone) TO role_rev_owner, role_rev_admin;
-GRANT EXECUTE ON FUNCTION public.fn_calculate_weekend_compensation(bigint, integer) TO role_rev_owner, role_rev_admin;
-GRANT EXECUTE ON FUNCTION public.fn_calculate_cancellation_fee(bigint, timestamp with time zone, boolean) TO role_rev_owner, role_rev_admin, role_rev_customer;
-GRANT EXECUTE ON FUNCTION public.fn_is_customer_blacklisted(bigint, character varying, character varying, character varying) TO role_rev_owner, role_rev_admin, role_rev_customer;
-GRANT EXECUTE ON FUNCTION public.fn_get_available_units(bigint, timestamp with time zone, timestamp with time zone, integer) TO role_rev_owner, role_rev_admin, role_rev_crew, role_rev_customer, role_rev_guest;
-GRANT EXECUTE ON FUNCTION public.fn_get_available_crews(timestamp with time zone, timestamp with time zone, integer) TO role_rev_owner, role_rev_admin, role_rev_crew, role_rev_customer, role_rev_guest;
+DO $$
+DECLARE
+    v_grant TEXT;
+    v_grants TEXT[] := ARRAY[
+        'GRANT EXECUTE ON PROCEDURE public.sp_payout_crew_honorarium(bigint, bigint, character varying) TO role_rev_owner',
+        'GRANT EXECUTE ON PROCEDURE public.sp_verify_customer_blacklist(bigint, bigint, character varying) TO role_rev_owner',
+        'GRANT EXECUTE ON PROCEDURE public.sp_mark_rental_no_show(bigint, bigint, text) TO role_rev_owner, role_rev_admin',
+        'GRANT EXECUTE ON PROCEDURE public.sp_add_weekend_compensation_to_claim(bigint, date, date) TO role_rev_owner, role_rev_admin',
+        'GRANT EXECUTE ON PROCEDURE public.sp_apply_daily_overdue_penalties(bigint) TO role_rev_owner, role_rev_admin',
+        'GRANT EXECUTE ON PROCEDURE public.sp_cancel_rental_order(bigint, bigint, character varying, text) TO role_rev_owner, role_rev_admin, role_rev_customer',
+        'GRANT EXECUTE ON PROCEDURE public.sp_release_expired_online_holds() TO role_rev_owner, role_rev_admin, role_rev_customer, role_rev_guest',
+        'GRANT EXECUTE ON PROCEDURE public.sp_release_no_show_bookings() TO role_rev_owner, role_rev_admin, role_rev_customer, role_rev_guest',
+        'GRANT EXECUTE ON FUNCTION public.fn_calculate_late_fee(bigint, timestamp with time zone) TO role_rev_owner, role_rev_admin',
+        'GRANT EXECUTE ON FUNCTION public.fn_calculate_weekend_compensation(bigint, integer) TO role_rev_owner, role_rev_admin',
+        'GRANT EXECUTE ON FUNCTION public.fn_calculate_cancellation_fee(bigint, timestamp with time zone, boolean) TO role_rev_owner, role_rev_admin, role_rev_customer',
+        'GRANT EXECUTE ON FUNCTION public.fn_is_customer_blacklisted(bigint, character varying, character varying, character varying) TO role_rev_owner, role_rev_admin, role_rev_customer',
+        'GRANT EXECUTE ON FUNCTION public.fn_get_available_units(bigint, timestamp with time zone, timestamp with time zone, integer) TO role_rev_owner, role_rev_admin, role_rev_crew, role_rev_customer, role_rev_guest',
+        'GRANT EXECUTE ON FUNCTION public.fn_get_available_crews(timestamp with time zone, timestamp with time zone, integer) TO role_rev_owner, role_rev_admin, role_rev_crew, role_rev_customer, role_rev_guest'
+    ];
+BEGIN
+    FOREACH v_grant IN ARRAY v_grants LOOP
+        BEGIN
+            EXECUTE v_grant;
+        EXCEPTION
+            WHEN undefined_function THEN NULL;
+        END;
+    END LOOP;
+END
+$$;
 SQL);
 
         // =====================================================================
