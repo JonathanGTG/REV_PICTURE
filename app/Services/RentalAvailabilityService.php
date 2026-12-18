@@ -131,7 +131,7 @@ class RentalAvailabilityService
 
         // 3. Hitung jumlah Crew yang bebas bentrok pada jam tersebut (via SQL Function fn_get_available_crews)
         $freeCrewsCount = count(DB::select(
-            'SELECT crew_id FROM fn_get_available_crews(?::timestamptz, ?::timestamptz, ?)',
+            'SELECT crew_id FROM fn_get_available_crews(?::timestamptz, ?::timestamptz, ?::integer)',
             [$startIso, $dueAt->toIso8601String(), $bufferMinutes]
         ));
 
@@ -175,7 +175,7 @@ class RentalAvailabilityService
         int $bufferMinutes = 60
     ): Collection {
         $rows = DB::select(
-            'SELECT * FROM fn_get_available_crews(?::timestamptz, ?::timestamptz, ?)',
+            'SELECT * FROM fn_get_available_crews(?::timestamptz, ?::timestamptz, ?::integer)',
             [$startAt->toIso8601String(), $dueAt->toIso8601String(), $bufferMinutes]
         );
 
