@@ -328,6 +328,18 @@ BEGIN
     IF to_regclass('public.v_pending_settlement_rentals') IS NOT NULL THEN
         GRANT SELECT ON public.v_pending_settlement_rentals TO role_rev_owner, role_rev_admin;
     END IF;
+    IF to_regclass('public.v_daily_operational_schedule') IS NOT NULL THEN
+        GRANT SELECT ON public.v_daily_operational_schedule TO role_rev_crew;
+    END IF;
+    IF to_regclass('public.v_customer_rental_reputation') IS NOT NULL THEN
+        GRANT SELECT ON public.v_customer_rental_reputation TO role_rev_customer;
+    END IF;
+    IF to_regclass('public.v_package_stock_availability') IS NOT NULL THEN
+        GRANT SELECT ON public.v_package_stock_availability TO role_rev_customer, role_rev_guest;
+    END IF;
+    IF to_regclass('public.v_package_details_pricing') IS NOT NULL THEN
+        GRANT SELECT ON public.v_package_details_pricing TO role_rev_guest;
+    END IF;
 END
 $$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO role_rev_owner;
@@ -346,7 +358,6 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO role_rev_admin;
 -- 4c. CREW (P0 #5 & P0 #6): Akses baca order tertugas (via RLS), jadwal harian, dan UPDATE terbatas
 GRANT SELECT (id, order_code, channel, customer_profile_id, walkin_customer_name, walkin_customer_phone, payment_status, notes, created_at, updated_at)
     ON public.rental_orders TO role_rev_crew;
-GRANT SELECT ON public.v_daily_operational_schedule TO role_rev_crew;
 GRANT UPDATE (confirmation_status, assignment_status, notes, updated_at)
     ON public.rental_crew_assignments TO role_rev_crew;
 GRANT UPDATE (condition_status, notes, updated_at)
@@ -357,7 +368,7 @@ GRANT UPDATE (name, phone, password, updated_at)
     ON public.users TO role_rev_crew;
 
 -- 4d. CUSTOMER: Lengkapi grant yang dibutuhkan checkout, bayar, dan profil (tetap dibatasi RLS)
-GRANT SELECT ON public.product_units, public.rental_unit_allocations, public.v_customer_rental_reputation, public.v_package_stock_availability,
+GRANT SELECT ON public.product_units, public.rental_unit_allocations,
     public.damage_claims, public.damage_claim_items, public.receipts, public.rental_cancellations, public.rental_crew_assignments TO role_rev_customer;
 GRANT INSERT ON public.rental_unit_allocations, public.rental_crew_assignments TO role_rev_customer;
 GRANT UPDATE ON public.rental_orders, public.rentals TO role_rev_customer;
@@ -370,8 +381,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO role_rev_customer;
 
 -- 4e. GUEST (pengunjung belum login: katalog, login, registrasi)
 GRANT SELECT ON public.categories, public.products, public.product_rates, public.product_inclusions,
-    public.package_items, public.product_units, public.rental_unit_allocations,
-    public.v_package_details_pricing, public.v_package_stock_availability TO role_rev_guest;
+    public.package_items, public.product_units, public.rental_unit_allocations TO role_rev_guest;
 GRANT SELECT, INSERT ON public.users TO role_rev_guest;
 GRANT SELECT, INSERT ON public.customer_profiles TO role_rev_guest;
 GRANT USAGE, SELECT ON SEQUENCE public.users_id_seq, public.customer_profiles_id_seq TO role_rev_guest;
