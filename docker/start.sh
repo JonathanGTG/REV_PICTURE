@@ -13,9 +13,12 @@ chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 # Create storage symlink if missing
 php artisan storage:link || true
 
-# Run migrations automatically when database credentials are configured
+# Run migrations and initial seed automatically when database credentials are configured
 if [ -n "${DATABASE_URL:-}" ] || [ -n "${DB_URL:-}" ] || [ -n "${DB_HOST:-}" ]; then
     php artisan migrate --force
+    if php artisan tinker --execute="exit(\App\Models\User::count() === 0 ? 0 : 1);" >/dev/null 2>&1; then
+        php artisan db:seed --force || true
+    fi
 fi
 
 # Cache config, routes, and views for optimal production performance

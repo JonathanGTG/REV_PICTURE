@@ -7,6 +7,39 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        // Pastikan kolom B2B pada customer_profiles, kolom DP pada rental_orders,
+        // serta constraint status pembayaran sudah tersedia sebelum pembuatan View & Trigger.
+        DB::unprepared(<<<'SQL'
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS customer_type VARCHAR(25) NOT NULL DEFAULT 'personal';
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS company_name VARCHAR(150);
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS company_npwp VARCHAR(40);
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS pic_position VARCHAR(80);
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS corporate_po_number VARCHAR(100);
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS corporate_doc_url VARCHAR(255);
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS is_corporate_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS corporate_verified_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE rental_orders ADD COLUMN IF NOT EXISTS dp_amount_required NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE rental_orders ADD COLUMN IF NOT EXISTS dp_paid_amount NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE rental_orders ADD COLUMN IF NOT EXISTS balance_due NUMERIC(12, 2) NOT NULL DEFAULT 0;
+
+ALTER TABLE rental_orders DROP CONSTRAINT IF EXISTS rental_orders_payment_status_check;
+ALTER TABLE rental_orders ADD CONSTRAINT rental_orders_payment_status_check
+    CHECK (payment_status IN ('unpaid', 'dp_paid', 'fully_paid', 'paid', 'refunded', 'forfeited'));
+
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_payment_type_check;
+ALTER TABLE payments ADD CONSTRAINT payments_payment_type_check
+    CHECK (payment_type IN (
+        'down_payment_60', 'down_payment_50', 'final_settlement',
+        'full_payment', 'late_fee_payment', 'claim_payment',
+        'cancellation_refund', 'incident_refund'
+    ));
+SQL);
+
         // =====================================================================
         // 1. PERBAIKAN TRIGGER PEMBAYARAN: fn_sync_order_payment_stages()
         // Hanya menghitung pembayaran pokok sewa (DP & Pelunasan), mengabaikan
