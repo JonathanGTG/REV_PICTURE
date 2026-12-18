@@ -124,37 +124,11 @@
                         </a>
                     </div>
                 </form>
-
-                <!-- Demo Quick Fill Buttons (For Testing & Presentation) -->
-                <div class="mt-8 pt-6 border-t border-slate-100">
-                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-2 text-center">
-                        Demo Akun Pengujian (Klik untuk Isi):
-                    </span>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
-                        <button type="button" onclick="fillDemo('customer@gmail.com', 'password')" class="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 text-center cursor-pointer">
-                            Customer
-                        </button>
-                        <button type="button" onclick="fillDemo('admin@revpicture.com', 'password')" class="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 font-semibold text-slate-700 text-center cursor-pointer">
-                            Admin Kasir
-                        </button>
-                        <button type="button" onclick="fillDemo('crew1@revpicture.com', 'password')" class="p-2 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 font-semibold text-sky-800 text-center cursor-pointer">
-                            Crew Lapangan
-                        </button>
-                        <button type="button" onclick="fillDemo('owner@revpicture.com', 'password')" class="p-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 font-semibold text-amber-800 text-center cursor-pointer">
-                            Owner Toko
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
 
     <script>
-        function fillDemo(login, pwd) {
-            document.getElementById('login-input').value = login;
-            document.getElementById('password-input').value = pwd;
-        }
-
         function togglePasswordVisibility(inputId, btn) {
             const input = document.getElementById(inputId);
             if (input.type === 'password') {
