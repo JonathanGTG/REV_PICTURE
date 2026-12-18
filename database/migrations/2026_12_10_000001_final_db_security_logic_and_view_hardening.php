@@ -637,7 +637,15 @@ return new class extends Migration
         ];
 
         foreach ($views as $view) {
-            DB::statement("ALTER VIEW public.{$view} SET (security_invoker = true)");
+            DB::unprepared(<<<SQL
+                DO \$\$
+                BEGIN
+                    IF to_regclass('public.{$view}') IS NOT NULL THEN
+                        ALTER VIEW public.{$view} SET (security_invoker = true);
+                    END IF;
+                END
+                \$\$;
+            SQL);
         }
 
         // =========================================================================
