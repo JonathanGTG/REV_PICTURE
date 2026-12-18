@@ -320,7 +320,16 @@ SQL);
 -- 4a. OWNER (P1 #8): Cabut TRUNCATE di semua tabel & DELETE di tabel audit/ledger immutable
 REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM role_rev_owner;
 REVOKE DELETE ON public.financial_transactions, public.activity_logs FROM role_rev_owner;
-GRANT SELECT ON public.v_corporate_client_portfolio, public.v_pending_settlement_rentals TO role_rev_owner;
+DO $$
+BEGIN
+    IF to_regclass('public.v_corporate_client_portfolio') IS NOT NULL THEN
+        GRANT SELECT ON public.v_corporate_client_portfolio TO role_rev_owner;
+    END IF;
+    IF to_regclass('public.v_pending_settlement_rentals') IS NOT NULL THEN
+        GRANT SELECT ON public.v_pending_settlement_rentals TO role_rev_owner, role_rev_admin;
+    END IF;
+END
+$$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO role_rev_owner;
 
 -- 4b. ADMIN (P0 #4): Ganti SELECT tabel users menjadi column-level tanpa password & remember_token
@@ -332,7 +341,6 @@ GRANT UPDATE (name, phone, password, updated_at)
 
 -- Lengkapi grant operasional Admin sesuai fitur AdminDashboardController
 GRANT INSERT, UPDATE ON public.products, public.product_units, public.package_items, public.product_rates TO role_rev_admin;
-GRANT SELECT ON public.v_pending_settlement_rentals TO role_rev_admin;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO role_rev_admin;
 
 -- 4c. CREW (P0 #5 & P0 #6): Akses baca order tertugas (via RLS), jadwal harian, dan UPDATE terbatas
